@@ -1,0 +1,155 @@
+/* --- The Amber MIRAGE Design System --- */
+:root {
+    --cream-bg: #FFF5E1;
+    --dark-text: #5A3C0B;
+    --gold-mid: #EBC176;
+    --gold-dark: #C48B28;
+    --white: #FFFFFF;
+    
+    /* Strict Typography Rules */
+    --font-display: 'Playfair Display', serif;
+    --font-standard: 'Inter', sans-serif;
+    
+    /* Custom Easing for Thyaura-style Transitions */
+    --smooth-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- Base Reset --- */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: var(--font-standard);
+    background-color: var(--cream-bg);
+    color: var(--dark-text);
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* --- Layout --- */
+.split-layout {
+    display: flex;
+    height: 100vh;
+    width: 100%;
+}
+
+.visual-anchor {
+    flex: 1;
+    background: url('https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=2070&auto=format&fit=crop') center/cover no-repeat;
+    position: relative;
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(90, 60, 11, 0.1), rgba(90, 60, 11, 0.6));
+    display: flex;
+    align-items: flex-end;
+    padding: 4rem;
+}
+
+.brand-mark {
+    font-family: var(--font-display);
+    color: var(--white);
+    font-size: 1.5rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+}
+
+.canvas {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6rem;
+    background-color: var(--cream-bg);
+}
+
+.content-wrapper {
+    max-width: 500px;
+}
+
+/* --- Typography Rules --- */
+.headline {
+    font-family: var(--font-display);
+    font-size: 3.8rem;
+    line-height: 1.05;
+    font-weight: 400;
+    margin-bottom: 1.5rem;
+    letter-spacing: -1px;
+}
+
+.sub-headline {
+    font-family: var(--font-standard);
+    font-size: 1.05rem;
+    line-height: 1.7;
+    font-weight: 300;
+    margin-bottom: 3rem;
+    opacity: 0.85;
+}
+
+/* --- UI Elements --- */
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.minimal-input {
+    width: 100%;
+    padding: 0.5rem 0;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(90, 60, 11, 0.3);
+    font-family: var(--font-standard);
+    font-size: 1rem;
+    color: var(--dark-text);
+    outline: none;
+    transition: border-color 0.4s var(--smooth-ease);
+}
+
+.minimal-input:focus {
+    border-bottom: 1px solid var(--gold-dark);
+}
+
+.cta-button {
+    margin-top: 1rem;
+    padding: 1.25rem;
+    background-color: var(--gold-mid);
+    color: var(--dark-text);
+    font-family: var(--font-standard);
+    border: none;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.5s var(--smooth-ease);
+}
+
+.cta-button:hover {
+    background-color: var(--dark-text);
+    color: var(--cream-bg);
+    transform: translateY(-4px);
+}
+
+/* --- The Cinematic Animations --- */
+.reveal-wrapper {
+    overflow: hidden; /* Clips the text so it slides up from "nowhere" */
+    margin-bottom: 1rem;
+}
+
+.reveal-item {
+    opacity: 0;
+    transform: translateY(100%); /* Start pushed completely down */
+    transition: opacity 1.2s var(--smooth-ease), transform 1.2s var(--smooth-ease);
+}
+
+/* Added via JS */
+.reveal-item.active {
+    opacity: 1;
+    transform: translateY(0);
+}
