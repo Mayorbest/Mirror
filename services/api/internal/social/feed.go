@@ -1,0 +1,76 @@
+package social
+
+import (
+	"net/http"
+
+	"mirror/api/internal/auth"
+	"mirror/api/internal/httpx"
+)
+
+// FeedItem is a post or a sponsored ad.
+type FeedItem struct {
+	Kind string `json:"kind"` // post | ad
+	Post *Post  `json:"post,omitempty"`
+	Ad   any    `json:"ad,omitempty"`
+}
+
+type FeedPage struct {
+	Items      []FeedItem `json:"items"`
+	NextCursor *string    `json:"nextCursor"`
+}
+
+// adEvery: one sponsored item after every 6 posts.
+const adEvery = 6
+
+// Home: people you follow, communities you joined, and your own posts.
+const homeFilter = `
+  AND (p.author_id = $1::uuid
+       OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = $1::uuid)
+       OR p.community_id IN (SELECT community_id FROM memberships WHERE user_id = $1::uuid))`
+
+// Explore for teens and signed-out visitors: community posts only (the age cap in
+// postQuery already hides 18+ communities). Adults see everything public.
+const teenExploreFilter = `
+  AND p.community_id IS NOT NULL`
+
+func (h *Handler) homeFeed(w http.ResponseWriter, r *http.Request) {
+	h.writeFeed(w, r, homeFilter)
+}
+
+func (h *Handler) exploreFeed(w http.ResponseWriter, r *http.Request) {
+	v := auth.ViewerFrom(r.Context())
+	if v != nil && v.IsAdult() {
+		h.writeFeed(w, r, "")
+		return
+	}
+	h.writeFeed(w, r, teenExploreFilter)
+}
+
+func (h *Handler) writeFeed(w http.ResponseWriter, r *http.Request, extra string) {
+	ctx := r.Context()
+	v := auth.ViewerFrom(ctx)
+	cursor, err := httpx.DecodeCursor(r.URL.Query().Get("cursor"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "bad_cursor", "That page link is not valid.")
+		return
+	}
+	posts, next, err := h.listPosts(ctx, v, extra, nil, cursor, pageSize)
+	if err != nil {
+		internalError(w)
+		return
+	}
+
+	var ads []any
+	if h.PickAds != nil && len(posts) >= adEvery {
+		ads = h.PickAds(ctx, v != nil && v.IsAdult(), len(posts)/adEvery)
+	}
+	items := make([]FeedItem, 0, len(posts)+len(ads))
+	for i := range posts {
+		items = append(items, FeedItem{Kind: "post", Post: &posts[i]})
+		if (i+1)%adEvery == 0 && len(ads) > 0 {
+			items = append(items, FeedItem{Kind: "ad", Ad: ads[0]})
+			ads = ads[1:]
+		}
+	}
+	httpx.JSON(w, http.StatusOK, FeedPage{Items: items, NextCursor: next})
+}

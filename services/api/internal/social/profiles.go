@@ -1,0 +1,144 @@
+package social
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"mirror/api/internal/auth"
+	"mirror/api/internal/httpx"
+	"mirror/api/internal/notify"
+)
+
+type Profile struct {
+	ProfileSummary
+	Bio         *string   `json:"bio"`
+	Instagram   *string   `json:"instagram"`
+	Followers   int       `json:"followers"`
+	Following   int       `json:"following"`
+	Posts       int       `json:"posts"`
+	IsFollowing bool      `json:"isFollowing"`
+	IsBlocked   bool      `json:"isBlocked"`
+	IsMe        bool      `json:"isMe"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+func username(r *http.Request) string { return strings.ToLower(r.PathValue("username")) }
+
+func (h *Handler) getProfile(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := auth.ViewerFrom(ctx)
+	var p Profile
+	var id string
+	var blockedMe bool
+	err := h.DB.QueryRow(ctx, `
+		SELECT u.id::text, pr.username::text, pr.display_name, pr.avatar_url, pr.bio, pr.instagram, u.created_at,
+		       (SELECT count(*) FROM follows WHERE followee_id = u.id)::int,
+		       (SELECT count(*) FROM follows WHERE follower_id = u.id)::int,
+		       (SELECT count(*) FROM posts WHERE author_id = u.id AND deleted_at IS NULL)::int,
+		       EXISTS (SELECT 1 FROM follows WHERE follower_id = $2::uuid AND followee_id = u.id),
+		       EXISTS (SELECT 1 FROM blocks  WHERE blocker_id  = $2::uuid AND blocked_id  = u.id),
+		       EXISTS (SELECT 1 FROM blocks  WHERE blocker_id  = u.id     AND blocked_id  = $2::uuid)
+		FROM users u JOIN profiles pr ON pr.user_id = u.id
+		WHERE pr.username = $1 AND u.status = 'active'`, username(r), auth.ID(v),
+	).Scan(&id, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Bio, &p.Instagram, &p.CreatedAt,
+		&p.Followers, &p.Following, &p.Posts, &p.IsFollowing, &p.IsBlocked, &blockedMe)
+	if err != nil || blockedMe {
+		notFound(w, "Profile")
+		return
+	}
+	p.IsMe = v != nil && v.ID == id
+	httpx.JSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) userPosts(w http.ResponseWriter, r *http.Request) {
+	id, err := h.userID(r.Context(), username(r))
+	if err != nil {
+		notFound(w, "Profile")
+		return
+	}
+	h.writePage(w, r, "AND p.author_id = $5::uuid", id)
+}
+
+// target resolves {username} for follow/block, refusing yourself.
+func (h *Handler) target(w http.ResponseWriter, r *http.Request) (string, bool) {
+	v := auth.ViewerFrom(r.Context())
+	id, err := h.userID(r.Context(), username(r))
+	if err != nil {
+		notFound(w, "Profile")
+		return "", false
+	}
+	if id == v.ID {
+		httpx.Error(w, http.StatusBadRequest, "self", "You can't do that to your own account.")
+		return "", false
+	}
+	return id, true
+}
+
+func (h *Handler) follow(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.target(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	v := auth.ViewerFrom(ctx)
+	if h.blockedEitherWay(ctx, v.ID, id) {
+		httpx.Error(w, http.StatusForbidden, "blocked", "You can't follow this account.")
+		return
+	}
+	tag, err := h.DB.Exec(ctx, `INSERT INTO follows (follower_id, followee_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING`, v.ID, id)
+	if err != nil {
+		internalError(w)
+		return
+	}
+	if tag.RowsAffected() == 1 {
+		notify.Send(ctx, h.DB, id, v.ID, "", "follow", "started following you")
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) unfollow(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.target(w, r)
+	if !ok {
+		return
+	}
+	if _, err := h.DB.Exec(r.Context(), `DELETE FROM follows WHERE follower_id = $1::uuid AND followee_id = $2::uuid`, auth.ViewerFrom(r.Context()).ID, id); err != nil {
+		internalError(w)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) block(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.target(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	me := auth.ViewerFrom(ctx).ID
+	tx, err := h.DB.Begin(ctx)
+	if err != nil {
+		internalError(w)
+		return
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	_, err1 := tx.Exec(ctx, `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING`, me, id)
+	_, err2 := tx.Exec(ctx, `DELETE FROM follows WHERE (follower_id = $1::uuid AND followee_id = $2::uuid) OR (follower_id = $2::uuid AND followee_id = $1::uuid)`, me, id)
+	if err1 != nil || err2 != nil || tx.Commit(ctx) != nil {
+		internalError(w)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) unblock(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.target(w, r)
+	if !ok {
+		return
+	}
+	if _, err := h.DB.Exec(r.Context(), `DELETE FROM blocks WHERE blocker_id = $1::uuid AND blocked_id = $2::uuid`, auth.ViewerFrom(r.Context()).ID, id); err != nil {
+		internalError(w)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
