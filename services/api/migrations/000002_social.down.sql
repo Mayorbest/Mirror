@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS post_likes;
+DROP TABLE IF EXISTS comments;
+DROP TABLE IF EXISTS posts;
+DROP TABLE IF EXISTS memberships;
+DROP TABLE IF EXISTS communities;
+DROP TABLE IF EXISTS blocks;
+DROP TABLE IF EXISTS follows;
+DROP FUNCTION IF EXISTS bump_like_count();
+DROP FUNCTION IF EXISTS bump_comment_count();
+DROP FUNCTION IF EXISTS bump_member_count();
+ALTER TABLE users DROP COLUMN IF EXISTS banned_at, DROP COLUMN IF EXISTS role;
