@@ -1,0 +1,40 @@
+/*
+ * Mirror design tokens, copied from the Figma variables (Home Feed page).
+ * Change values here when the design team changes them in Figma.
+ *
+ * Two text shades are darker than Figma for readability (4.5:1 contrast):
+ *   --mirror-gold-text   #946A1E  (Figma gold #C18B2C is too light for text on white)
+ *   --mirror-text-muted  #5F6B7D  (Figma #8C97A8 is too light for body text)
+ */
+:root {
+  /* Brand */
+  --mirror-navy: #0d2745;
+  --mirror-gold: #c18b2c;
+  --mirror-gold-text: #946a1e;
+  --mirror-gold-tint: #fbf6ec;
+
+  /* Surfaces */
+  --mirror-bg: #f0f2f6;
+  --mirror-card: #fdfdfd;
+  --mirror-stroke: #e6e9ef;
+
+  /* Text */
+  --mirror-text: #0a0a0a;
+  --mirror-text-muted: #5f6b7d;
+  --mirror-text-on-navy: #ffffff;
+  --mirror-text-on-navy-muted: #dce2ea;
+
+  /* Status */
+  --mirror-success: #2e7d4f;
+  --mirror-error: #c0392b;
+
+  /* Type */
+  --mirror-font-logo: "Fraunces", serif;
+  --mirror-font-heading: "Josefin Sans", sans-serif;
+  --mirror-font-body: "Roboto", sans-serif;
+
+  /* Shape */
+  --mirror-radius-sm: 8px;
+  --mirror-radius-md: 12px;
+  --mirror-radius-pill: 999px;
+}

@@ -1,0 +1,772 @@
+openapi: 3.0.3
+info:
+  title: Mirror API
+  version: 0.2.0
+  description: |
+    The contract between the Mirror web app and the Go API.
+    Change this file first, then run `make generate`.
+
+    Auth: the API sets two httpOnly cookies, `mirror_at` (access, 15 min) and
+    `mirror_rt` (refresh, 30 days). Browsers send them automatically.
+    Other clients can send `Authorization: Bearer <access token>`.
+servers:
+  - url: http://localhost:8080
+
+tags:
+  - name: system
+  - name: auth
+  - name: users
+  - name: communities
+  - name: posts
+  - name: feed
+  - name: notifications
+  - name: moderation
+  - name: ads
+  - name: admin
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      responses:
+        "200": { description: Healthy, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+        "503": { description: A dependency is down, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+
+  # ---------------------------------------------------------------- auth
+  /v1/auth/signup:
+    post:
+      tags: [auth]
+      operationId: signUp
+      summary: Create an account. Under 13 refused; 13 to 17 need guardianEmail.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SignUpRequest" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/SignUpResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/TooYoung" }
+
+  /v1/auth/guardian-consent/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [auth]
+      operationId: getGuardianConsent
+      responses:
+        "200": { description: Consent request, content: { application/json: { schema: { $ref: "#/components/schemas/GuardianConsent" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [auth]
+      operationId: decideGuardianConsent
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/GuardianDecision" } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/GuardianConsent" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { description: Link expired, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /v1/auth/guardian-consent/resend:
+    post:
+      tags: [auth]
+      operationId: resendGuardianConsent
+      summary: Email the guardian again. Always answers 202 so it reveals nothing.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      responses:
+        "202": { description: Accepted }
+
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: logIn
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LoginRequest" } } } }
+      responses:
+        "200": { description: Signed in, cookies set, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshSession
+      responses:
+        "200": { description: New cookies set, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logOut
+      responses:
+        "204": { description: Signed out }
+
+  /v1/auth/google/start:
+    get:
+      tags: [auth]
+      operationId: googleStart
+      summary: Redirects the browser to Google.
+      responses:
+        "302": { description: Redirect to Google }
+        "501": { description: Google sign-in is not configured }
+
+  /v1/auth/google/callback:
+    get:
+      tags: [auth]
+      operationId: googleCallback
+      summary: Google returns here. Existing users are signed in; new users go to the web app to finish sign-up.
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+      responses:
+        "302": { description: Redirect to the web app }
+
+  /v1/auth/google/complete:
+    post:
+      tags: [auth]
+      operationId: googleComplete
+      summary: Finish a Google sign-up with date of birth and username.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/GoogleCompleteRequest" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/SignUpResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/TooYoung" }
+
+  /v1/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      responses:
+        "200": { description: Current user, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [auth]
+      operationId: updateMe
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileUpdate" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- users
+  /v1/users/{username}:
+    parameters: [{ $ref: "#/components/parameters/Username" }]
+    get:
+      tags: [users]
+      operationId: getProfile
+      responses:
+        "200": { description: Profile, content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/users/{username}/posts:
+    parameters: [{ $ref: "#/components/parameters/Username" }, { $ref: "#/components/parameters/Cursor" }]
+    get:
+      tags: [users]
+      operationId: listUserPosts
+      responses:
+        "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/users/{username}/follow:
+    parameters: [{ $ref: "#/components/parameters/Username" }]
+    post:
+      tags: [users]
+      operationId: follow
+      responses:
+        "204": { description: Following }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [users]
+      operationId: unfollow
+      responses:
+        "204": { description: Not following }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/users/{username}/block:
+    parameters: [{ $ref: "#/components/parameters/Username" }]
+    post:
+      tags: [moderation]
+      operationId: block
+      responses:
+        "204": { description: Blocked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [moderation]
+      operationId: unblock
+      responses:
+        "204": { description: Unblocked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- communities
+  /v1/communities:
+    get:
+      tags: [communities]
+      operationId: listCommunities
+      summary: Teens never see 18+ communities.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Communities, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Community" } } } } }
+    post:
+      tags: [communities]
+      operationId: createCommunity
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CommunityInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Community" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/communities/{slug}:
+    parameters: [{ $ref: "#/components/parameters/Slug" }]
+    get:
+      tags: [communities]
+      operationId: getCommunity
+      responses:
+        "200": { description: Community, content: { application/json: { schema: { $ref: "#/components/schemas/Community" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/communities/{slug}/membership:
+    parameters: [{ $ref: "#/components/parameters/Slug" }]
+    post:
+      tags: [communities]
+      operationId: joinCommunity
+      responses:
+        "204": { description: Joined }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [communities]
+      operationId: leaveCommunity
+      responses:
+        "204": { description: Left }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/communities/{slug}/posts:
+    parameters: [{ $ref: "#/components/parameters/Slug" }, { $ref: "#/components/parameters/Cursor" }]
+    get:
+      tags: [communities]
+      operationId: listCommunityPosts
+      responses:
+        "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ---------------------------------------------------------------- posts
+  /v1/posts:
+    post:
+      tags: [posts]
+      operationId: createPost
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PostInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/posts/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [posts]
+      operationId: getPost
+      responses:
+        "200": { description: Post, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [posts]
+      operationId: deletePost
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/posts/{id}/like:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [posts]
+      operationId: likePost
+      responses:
+        "204": { description: Liked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    delete:
+      tags: [posts]
+      operationId: unlikePost
+      responses:
+        "204": { description: Unliked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/posts/{id}/comments:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [posts]
+      operationId: listComments
+      summary: All comments on a post, oldest first. Build the tree from parentId.
+      responses:
+        "200": { description: Comments, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Comment" } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [posts]
+      operationId: createComment
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CommentInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Comment" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/comments/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      tags: [posts]
+      operationId: deleteComment
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/media:
+    post:
+      tags: [posts]
+      operationId: uploadMedia
+      summary: Upload one image (JPEG, PNG, WebP or GIF, up to 8 MB).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+      responses:
+        "201": { description: Stored, content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- feed
+  /v1/feed/home:
+    get:
+      tags: [feed]
+      operationId: homeFeed
+      summary: Posts from people you follow and communities you joined, with sponsored items.
+      parameters: [{ $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { description: Feed, content: { application/json: { schema: { $ref: "#/components/schemas/FeedPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/feed/explore:
+    get:
+      tags: [feed]
+      operationId: exploreFeed
+      summary: Recent public posts. Works signed out. Teens only see teen-open communities.
+      parameters: [{ $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { description: Feed, content: { application/json: { schema: { $ref: "#/components/schemas/FeedPage" } } } }
+
+  # ---------------------------------------------------------------- notifications
+  /v1/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      responses:
+        "200": { description: Latest 50, content: { application/json: { schema: { $ref: "#/components/schemas/NotificationList" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/notifications/read:
+    post:
+      tags: [notifications]
+      operationId: markNotificationsRead
+      responses:
+        "204": { description: All marked read }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- moderation
+  /v1/reports:
+    post:
+      tags: [moderation]
+      operationId: createReport
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReportInput" } } } }
+      responses:
+        "201": { description: Report received }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- ads
+  /v1/ads/{id}/impression:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [ads]
+      operationId: recordAdImpression
+      responses:
+        "204": { description: Counted }
+
+  /v1/ads/{id}/click:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [ads]
+      operationId: adClick
+      summary: Counts the click and redirects to the advertiser's link.
+      responses:
+        "302": { description: Redirect }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ---------------------------------------------------------------- admin
+  /v1/admin/reports:
+    get:
+      tags: [admin]
+      operationId: adminListReports
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, resolved], default: open } }
+      responses:
+        "200": { description: Reports, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Report" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/admin/reports/{id}/resolve:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [admin]
+      operationId: adminResolveReport
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ResolveInput" } } } }
+      responses:
+        "200": { description: Resolved, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/admin/ads:
+    get:
+      tags: [admin]
+      operationId: adminListAds
+      responses:
+        "200": { description: Ads, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Ad" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [admin]
+      operationId: adminCreateAd
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AdInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Ad" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/admin/ads/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [admin]
+      operationId: adminUpdateAd
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AdInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Ad" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  parameters:
+    Username: { name: username, in: path, required: true, schema: { type: string } }
+    Slug: { name: slug, in: path, required: true, schema: { type: string } }
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Cursor: { name: cursor, in: query, required: false, schema: { type: string }, description: nextCursor from the previous page }
+
+  responses:
+    BadRequest: { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unauthorized: { description: Not signed in or wrong credentials, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Forbidden: { description: Not allowed, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Conflict: { description: Already taken, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    TooYoung: { description: Under 13. Nothing is kept., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    TooManyRequests: { description: Slow down, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  schemas:
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        database: { type: string, enum: [ok, down] }
+        version: { type: string }
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: email_taken }
+        message: { type: string, example: That email is already registered. }
+
+    SignUpRequest:
+      type: object
+      required: [email, password, dateOfBirth, username]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        dateOfBirth: { type: string, format: date, example: "2008-08-14" }
+        username: { type: string, pattern: "^[a-z0-9_.]{3,30}$" }
+        displayName: { type: string, maxLength: 60 }
+        guardianEmail: { type: string, format: email, description: Required for ages 13 to 17. }
+
+    GoogleCompleteRequest:
+      type: object
+      required: [token, dateOfBirth, username]
+      properties:
+        token: { type: string, description: The signupToken the callback put in the redirect URL. }
+        dateOfBirth: { type: string, format: date }
+        username: { type: string, pattern: "^[a-z0-9_.]{3,30}$" }
+        guardianEmail: { type: string, format: email }
+
+    SignUpResponse:
+      type: object
+      required: [user, guardianEmailSent]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        guardianEmailSent: { type: boolean, description: True for teens. Their account waits for the guardian. }
+
+    GuardianConsent:
+      type: object
+      required: [teenUsername, status, expiresAt]
+      properties:
+        teenUsername: { type: string }
+        status: { type: string, enum: [pending, approved, declined, expired] }
+        expiresAt: { type: string, format: date-time }
+
+    GuardianDecision:
+      type: object
+      required: [approve]
+      properties:
+        approve: { type: boolean }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    User:
+      type: object
+      description: The signed-in user's own account.
+      required: [id, username, accountType, status, role, isAdult, strikeCount, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email, nullable: true }
+        username: { type: string }
+        displayName: { type: string, nullable: true }
+        bio: { type: string, nullable: true }
+        avatarUrl: { type: string, nullable: true }
+        instagram: { type: string, nullable: true }
+        accountType: { type: string, enum: [teen, member] }
+        status: { type: string, enum: [pending_guardian, active, suspended, banned] }
+        role: { type: string, enum: [user, admin] }
+        isAdult: { type: boolean }
+        strikeCount: { type: integer, description: Active strikes in the last 12 months. Banned at 5. }
+        createdAt: { type: string, format: date-time }
+
+    ProfileUpdate:
+      type: object
+      properties:
+        displayName: { type: string, maxLength: 60 }
+        bio: { type: string, maxLength: 300 }
+        avatarUrl: { type: string }
+        instagram: { type: string, maxLength: 30 }
+
+    ProfileSummary:
+      type: object
+      required: [username]
+      properties:
+        username: { type: string }
+        displayName: { type: string, nullable: true }
+        avatarUrl: { type: string, nullable: true }
+
+    Profile:
+      allOf:
+        - $ref: "#/components/schemas/ProfileSummary"
+        - type: object
+          required: [followers, following, posts, isFollowing, isBlocked, isMe, createdAt]
+          properties:
+            bio: { type: string, nullable: true }
+            instagram: { type: string, nullable: true }
+            followers: { type: integer }
+            following: { type: integer }
+            posts: { type: integer }
+            isFollowing: { type: boolean }
+            isBlocked: { type: boolean }
+            isMe: { type: boolean }
+            createdAt: { type: string, format: date-time }
+
+    CommunityInput:
+      type: object
+      required: [name, minAge]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 50 }
+        description: { type: string, maxLength: 500 }
+        minAge: { type: integer, enum: [13, 18], description: 18 hides the community from teen accounts. }
+
+    Community:
+      type: object
+      required: [id, slug, name, minAge, memberCount, isMember, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        minAge: { type: integer, enum: [13, 18] }
+        memberCount: { type: integer }
+        isMember: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    CommunityRef:
+      type: object
+      required: [slug, name]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+
+    PostInput:
+      type: object
+      properties:
+        body: { type: string, maxLength: 3000 }
+        media: { type: array, maxItems: 4, items: { type: string }, description: URLs returned by POST /v1/media. }
+        community: { type: string, description: Community slug. Leave out to post on your profile. }
+
+    Post:
+      type: object
+      required: [id, author, body, media, likeCount, commentCount, likedByMe, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        author: { $ref: "#/components/schemas/ProfileSummary" }
+        community: { allOf: [{ $ref: "#/components/schemas/CommunityRef" }], nullable: true }
+        body: { type: string }
+        media: { type: array, items: { type: string } }
+        likeCount: { type: integer }
+        commentCount: { type: integer }
+        likedByMe: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    PostPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Post" } }
+        nextCursor: { type: string, nullable: true }
+
+    CommentInput:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        parentId: { type: string, format: uuid, description: Set when replying to a comment. }
+
+    Comment:
+      type: object
+      required: [id, postId, author, body, deleted, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        postId: { type: string, format: uuid }
+        parentId: { type: string, format: uuid, nullable: true }
+        author: { $ref: "#/components/schemas/ProfileSummary" }
+        body: { type: string }
+        deleted: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    FeedItem:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [post, ad] }
+        post: { $ref: "#/components/schemas/Post" }
+        ad: { $ref: "#/components/schemas/SponsoredAd" }
+
+    FeedPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FeedItem" } }
+        nextCursor: { type: string, nullable: true }
+
+    Notification:
+      type: object
+      required: [id, kind, message, read, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [follow, like, comment, reply, strike, system] }
+        actor: { allOf: [{ $ref: "#/components/schemas/ProfileSummary" }], nullable: true }
+        postId: { type: string, format: uuid, nullable: true }
+        message: { type: string }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    NotificationList:
+      type: object
+      required: [items, unread]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+        unread: { type: integer }
+
+    ReportInput:
+      type: object
+      required: [targetType, targetId, reason]
+      properties:
+        targetType: { type: string, enum: [post, comment, user] }
+        targetId: { type: string, description: Post or comment id, or a username. }
+        reason: { type: string, enum: [spam, harassment, pornography, minor_safety, scam, threat, other] }
+        details: { type: string, maxLength: 1000 }
+
+    Report:
+      type: object
+      required: [id, targetType, targetId, reason, status, reporter, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        targetType: { type: string, enum: [post, comment, user] }
+        targetId: { type: string }
+        targetPreview: { type: string, nullable: true }
+        targetOwner: { type: string, nullable: true }
+        reason: { type: string }
+        details: { type: string, nullable: true }
+        status: { type: string, enum: [open, resolved] }
+        resolution: { type: string, nullable: true }
+        reporter: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ResolveInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [dismiss, remove_and_strike, ban]
+          description: |
+            dismiss: no rule broken.
+            remove_and_strike: remove the content and give its owner one strike (banned at 5).
+            ban: remove and ban now (child safety, confirmed fraud, threats).
+        note: { type: string, maxLength: 500 }
+
+    SponsoredAd:
+      type: object
+      description: What a feed shows. Clicks go through /v1/ads/{id}/click.
+      required: [id, advertiser, title, imageUrl, category]
+      properties:
+        id: { type: string, format: uuid }
+        advertiser: { type: string }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        imageUrl: { type: string }
+        category: { type: string }
+
+    AdInput:
+      type: object
+      required: [advertiser, title, imageUrl, linkUrl, category, audience, startsAt, endsAt, active]
+      properties:
+        advertiser: { type: string, maxLength: 80 }
+        title: { type: string, maxLength: 90 }
+        body: { type: string, maxLength: 200 }
+        imageUrl: { type: string }
+        linkUrl: { type: string, description: Must start with https:// }
+        category: { type: string, enum: [fashion, beauty, hair, jewellery, footwear, photography, events, travel, lifestyle] }
+        audience: { type: string, enum: [all, adults], description: adults hides the ad from teen accounts. }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        active: { type: boolean }
+
+    Ad:
+      allOf:
+        - $ref: "#/components/schemas/AdInput"
+        - type: object
+          required: [id, impressions, clicks, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            impressions: { type: integer }
+            clicks: { type: integer }
+            createdAt: { type: string, format: date-time }

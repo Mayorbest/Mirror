@@ -1,0 +1,5 @@
+# Generates Go types from packages/api-spec/openapi.yaml. Run `make generate`.
+package: api
+output: internal/api/types.gen.go
+generate:
+  models: true
