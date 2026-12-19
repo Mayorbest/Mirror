@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Fraunces, Josefin_Sans, Roboto } from "next/font/google";
+import localFont from "next/font/local";
 import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
-const fraunces = Fraunces({ subsets: ["latin"], style: ["italic"], weight: ["500"], variable: "--font-fraunces" });
-const josefin = Josefin_Sans({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-josefin" });
-const roboto = Roboto({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-roboto" });
+// Fonts ship with the app (app/fonts), so nothing is fetched from Google at build or run time.
+const fraunces = localFont({ src: "./fonts/fraunces-latin-wght-italic.woff2", style: "italic", weight: "100 900", variable: "--font-fraunces", display: "swap" });
+const josefin = localFont({ src: "./fonts/josefin-sans-latin-wght-normal.woff2", weight: "100 700", variable: "--font-josefin", display: "swap" });
+const roboto = localFont({ src: "./fonts/roboto-latin-wght-normal.woff2", weight: "100 900", variable: "--font-roboto", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Mirror", template: "%s · Mirror" },

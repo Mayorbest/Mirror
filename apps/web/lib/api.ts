@@ -1,6 +1,9 @@
 import { createMirrorClient, type Schemas } from "@mirror/api-client";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+// Locally the API runs on its own port. On Vercel it shares the site's address
+// (vercel.json sends /v1 and /media to it), so the URL is left empty.
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:8080");
 
 /** One shared, fully typed API client for the whole web app. */
 export const api = createMirrorClient(API_URL);
@@ -24,11 +27,36 @@ export function errorMessage(error: unknown, fallback = "Something went wrong. T
   return fallback;
 }
 
+/**
+ * Shrinks big photos before upload: max 2048px on the long side, re-saved as JPEG.
+ * Saves data for people on mobile plans and keeps uploads under the host's 4.5 MB limit.
+ * GIFs (animation) and small files are sent as they are.
+ */
+async function shrink(file: File): Promise<File> {
+  if (file.type === "image/gif" || file.size < 900 * 1024 || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 /** Uploads one image and returns its URL. */
 export async function uploadImage(file: File): Promise<string> {
+  const small = await shrink(file);
+  if (small.size > 4 * 1024 * 1024) throw new Error("That image is too large. Try one under 4 MB.");
   const body = new FormData();
-  body.append("file", file);
-  const res = await fetch(`${API_URL}/v1/media`, { method: "POST", body, credentials: "include" });
+  body.append("file", small);
+  const res = await fetch("/api/upload", { method: "POST", body, credentials: "include" });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(errorMessage(json, "Upload failed."));
   return json.url as string;

@@ -169,7 +169,7 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, m := range req.Media {
-		if !media.IsOurs(h.Cfg.PublicAPIURL, m) {
+		if !media.Allowed(h.Cfg.MediaPrefixes(), m) {
 			httpx.Error(w, http.StatusBadRequest, "bad_media", "Upload images first, then attach the links you get back.")
 			return
 		}

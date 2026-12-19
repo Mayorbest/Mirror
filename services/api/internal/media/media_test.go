@@ -68,3 +68,19 @@ func TestUpload(t *testing.T) {
 		t.Fatalf("html must be refused, got %d", rec.Code)
 	}
 }
+
+func TestAllowedCloudPrefix(t *testing.T) {
+	prefixes := []string{"http://localhost:8080/media/", "https://abc.public.blob.vercel-storage.com/media/"}
+	cases := map[string]bool{
+		"https://abc.public.blob.vercel-storage.com/media/x1.webp":   true,
+		"https://abc.public.blob.vercel-storage.com/media/a/b.jpg":   false,
+		"https://abc.public.blob.vercel-storage.com/media/x.jpg?v=1": false,
+		"https://other.public.blob.vercel-storage.com/media/x1.webp": false,
+		"http://localhost:8080/media/ok.png":                         true,
+	}
+	for u, want := range cases {
+		if got := Allowed(prefixes, u); got != want {
+			t.Errorf("Allowed(%q) = %v, want %v", u, got, want)
+		}
+	}
+}

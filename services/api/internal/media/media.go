@@ -49,9 +49,18 @@ func (h *Handler) Routes(mux *http.ServeMux, requireUser func(http.HandlerFunc) 
 }
 
 // IsOurs reports whether u is an image this API stored.
-func IsOurs(publicURL, u string) bool {
-	name, ok := strings.CutPrefix(u, publicURL+"/media/")
-	return ok && name != "" && !strings.ContainsAny(name, "/\\") && filepath.Ext(name) != ""
+func IsOurs(publicURL, u string) bool { return Allowed([]string{publicURL + "/media/"}, u) }
+
+// Allowed reports whether u is a single image file directly under one of the prefixes
+// (this API's /media/ folder or the cloud storage folder).
+func Allowed(prefixes []string, u string) bool {
+	for _, p := range prefixes {
+		name, ok := strings.CutPrefix(u, p)
+		if ok && name != "" && !strings.ContainsAny(name, "/\\?#") && filepath.Ext(name) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {

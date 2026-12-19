@@ -19,8 +19,8 @@ import (
 )
 
 type Handler struct {
-	DB        *pgxpool.Pool
-	PublicURL string
+	DB            *pgxpool.Pool
+	MediaPrefixes []string // where ad images may come from
 }
 
 func (h *Handler) Routes(mux *http.ServeMux) {
@@ -156,7 +156,7 @@ func (h *Handler) readInput(w http.ResponseWriter, r *http.Request) (Ad, bool) {
 		return fail("bad_title", "Headline is required (up to 90 characters).")
 	case len([]rune(a.Body)) > 200:
 		return fail("bad_body", "Ad text is up to 200 characters.")
-	case !media.IsOurs(h.PublicURL, a.ImageURL):
+	case !media.Allowed(h.MediaPrefixes, a.ImageURL):
 		return fail("bad_image", "Upload the ad image first.")
 	case err != nil || u.Scheme != "https" || u.Host == "":
 		return fail("bad_link", "The link must start with https://")

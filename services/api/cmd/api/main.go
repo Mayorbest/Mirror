@@ -59,7 +59,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	adsHandler := &ads.Handler{DB: db, PublicURL: cfg.PublicAPIURL}
+	adsHandler := &ads.Handler{DB: db, MediaPrefixes: cfg.MediaPrefixes()}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", health.Handler{DB: db, Version: version})

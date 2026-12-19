@@ -530,7 +530,7 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 	case len([]rune(bio)) > 300:
 		httpx.Error(w, http.StatusBadRequest, "bad_bio", "Bios are up to 300 characters.")
 		return
-	case avatar != "" && !media.IsOurs(h.Cfg.PublicAPIURL, avatar):
+	case avatar != "" && !media.Allowed(h.Cfg.MediaPrefixes(), avatar):
 		httpx.Error(w, http.StatusBadRequest, "bad_avatar", "Upload your photo first, then use the link it gives you.")
 		return
 	case ig != "" && !instagramRe.MatchString(ig):

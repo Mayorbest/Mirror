@@ -15,7 +15,10 @@ type Config struct {
 	WebOrigin    string // the web app's URL: CORS origin and base for links in emails
 	PublicAPIURL string // this API's public URL: base for media links and OAuth callbacks
 	JWTSecret    string
-	MediaDir     string // where uploaded images are stored (local disk for now)
+	MediaDir     string // where uploaded images are stored when no cloud storage is set up
+	// MediaURLPrefix is the start of image links from cloud storage (e.g. the Vercel Blob
+	// store URL + "/media/"). Posts may only attach images from here or from this API.
+	MediaURLPrefix string
 
 	SMTPURL   string // smtp://user:pass@host:587 ; empty prints emails to the log
 	EmailFrom string
@@ -30,12 +33,13 @@ const devSecret = "dev-only-secret-change-me"
 func Load() (Config, error) {
 	c := Config{
 		Env:                getenv("APP_ENV", "development"),
-		Port:               getenv("API_PORT", "8080"),
+		Port:               getenv("PORT", getenv("API_PORT", "8080")), // hosts like Vercel set PORT
 		DatabaseURL:        os.Getenv("DATABASE_URL"),
 		WebOrigin:          strings.TrimRight(getenv("WEB_ORIGIN", "http://localhost:3000"), "/"),
 		PublicAPIURL:       strings.TrimRight(getenv("API_PUBLIC_URL", "http://localhost:8080"), "/"),
 		JWTSecret:          getenv("JWT_SECRET", devSecret),
-		MediaDir:           getenv("MEDIA_DIR", "./data/media"),
+		MediaDir:           getenv("MEDIA_DIR", defaultMediaDir()),
+		MediaURLPrefix:     strings.TrimSpace(os.Getenv("MEDIA_URL_PREFIX")),
 		SMTPURL:            os.Getenv("SMTP_URL"),
 		EmailFrom:          getenv("EMAIL_FROM", "Mirror <no-reply@mirror.app>"),
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
@@ -61,6 +65,23 @@ func Load() (Config, error) {
 }
 
 func (c Config) IsProduction() bool { return c.Env == "production" }
+
+// MediaPrefixes lists the link prefixes that count as images we stored.
+func (c Config) MediaPrefixes() []string {
+	p := []string{c.PublicAPIURL + "/media/"}
+	if c.MediaURLPrefix != "" {
+		p = append(p, strings.TrimRight(c.MediaURLPrefix, "/")+"/")
+	}
+	return p
+}
+
+// On Vercel only /tmp is writable; elsewhere keep uploads next to the API.
+func defaultMediaDir() string {
+	if os.Getenv("VERCEL") != "" {
+		return "/tmp/mirror-media"
+	}
+	return "./data/media"
+}
 
 // SecureCookies is true whenever the site runs over https.
 func (c Config) SecureCookies() bool { return strings.HasPrefix(c.PublicAPIURL, "https://") }

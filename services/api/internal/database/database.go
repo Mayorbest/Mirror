@@ -4,6 +4,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,7 +16,12 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)
 	}
+	// On Vercel many small copies of the API run at once, so each keeps few connections.
+	// Use the database's pooled connection string there (Neon: the "-pooler" host).
 	cfg.MaxConns = 20
+	if os.Getenv("VERCEL") != "" {
+		cfg.MaxConns = 4
+	}
 	cfg.MaxConnIdleTime = 5 * time.Minute
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

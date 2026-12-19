@@ -1,67 +1,75 @@
-# Going live
+# Going live on Vercel
 
-The MVP has three parts to host: a PostgreSQL database, the Go API and the Next.js web app. Any provider works; this is one simple setup.
+Everything runs in one Vercel project: the Next.js site, the Go API, the database (Neon), and image storage (Vercel Blob). `vercel.json` at the repo root sends `/v1/*`, `/media/*` and `/health` to the Go API, and everything else to the site. Both share one address, so sign-in cookies just work and there is no CORS to set up.
 
-| Part | Suggested host | Notes |
-| --- | --- | --- |
-| Database | Neon, Supabase or Render Postgres | PostgreSQL 16. Needs the `citext` and `pgcrypto` extensions (all three providers allow them). |
-| API | Render, Railway or Fly.io | Build `services/api`, start `./api`. Needs a disk (or S3) for images. |
-| Web | Vercel | Root directory `apps/web`. |
-| Domains | `mirror.app` (web) and `api.mirror.app` (API) | Use the same parent domain so sign-in cookies work. |
+## 1. Import the project
 
-## 1. Database
+1. Vercel → Add New → Project → import `Mayorbest/Mirror`.
+2. Leave **Root Directory** as `./` and **Application Preset** as **Services**. Don't click "Import single project".
+3. Deploy. The first deploy may fail or show errors because the database isn't connected yet. That's expected.
 
-Create the database, copy its connection string, then from your machine:
+## 2. Database (Neon)
 
-```bash
-DATABASE_URL="postgres://…?sslmode=require" make migrate
+1. In the project: **Storage → Create Database → Neon** → connect it to the project (all environments).
+2. Vercel adds `DATABASE_URL` for you. It should be the **pooled** URL (the host contains `-pooler`).
+3. From your laptop, create the tables (PowerShell, in the repo folder):
+
+```powershell
+make migrate DATABASE_URL="postgres://…neon…?sslmode=require"
 ```
 
-## 2. API
+Use the non-pooled URL (`DATABASE_URL_UNPOOLED` in Vercel's env list) for migrations if the pooled one complains.
 
-Build command: `cd services/api && go build -o api ./cmd/api`
-Start command: `cd services/api && ./api`
+## 3. Images (Vercel Blob)
 
-Environment variables:
+1. **Storage → Create → Blob** → connect it to the project. Vercel adds `BLOB_READ_WRITE_TOKEN`.
+2. Open the Blob store and copy its URL (looks like `https://abc123.public.blob.vercel-storage.com`).
+3. Add the env var `MEDIA_URL_PREFIX` = that URL + `/media/`.
+
+## 4. Environment variables
+
+Settings → Environment Variables (Production):
 
 | Variable | Value |
 | --- | --- |
 | `APP_ENV` | `production` |
-| `DATABASE_URL` | from step 1 |
-| `WEB_ORIGIN` | `https://mirror.app` |
-| `API_PUBLIC_URL` | `https://api.mirror.app` |
-| `JWT_SECRET` | output of `openssl rand -hex 32` (keep it secret; changing it signs everyone out) |
-| `MEDIA_DIR` | a persistent disk path, e.g. `/data/media` |
-| `SMTP_URL` | e.g. `smtp://user:pass@smtp.resend.com:587` (Resend, Postmark, Brevo, Mailgun…) |
-| `EMAIL_FROM` | `Mirror <no-reply@mirror.app>` (the domain must be verified with your email provider) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | see below |
+| `WEB_ORIGIN` | your site URL, e.g. `https://mirror-xyz.vercel.app` (later your own domain) |
+| `API_PUBLIC_URL` | the same URL as `WEB_ORIGIN` |
+| `JWT_SECRET` | 64 random characters. PowerShell: `-join ((48..57)+(97..102) \| Get-Random -Count 64 \| % {[char]$_})` |
+| `MEDIA_URL_PREFIX` | from step 3 |
+| `SMTP_URL`, `EMAIL_FROM` | when the email provider is ready (until then, emails print in the API logs) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, see below |
 
-The API refuses to start in production with a weak `JWT_SECRET` or without https URLs.
+Leave `NEXT_PUBLIC_API_URL` **unset** on Vercel. Then **Deployments → ⋯ → Redeploy**.
 
-**Images:** the MVP saves uploads to `MEDIA_DIR` on the API server. That's fine for one server with a persistent disk. Before running two or more API servers, move storage to S3, Cloudflare R2 or Cloudinary. Only `internal/media/media.go` needs to change.
+Check `https://your-site/health`. It should say the database is ok.
 
-## 3. Web
+> Sign-in only works on the address in `WEB_ORIGIN`. Preview links (the long ones per commit) will refuse logins. Test on the production address.
 
-On Vercel: import the repo, set **Root Directory** to `apps/web`, and add:
+## 5. First admin
 
-| Variable | Value |
-| --- | --- |
-| `NEXT_PUBLIC_API_URL` | `https://api.mirror.app` |
+Sign up on the live site, then from your laptop:
 
-## 4. First admin
-
-Sign up on the live site, then run once:
-
-```bash
-DATABASE_URL="…production…" make admin email=you@example.com
+```powershell
+make admin email=you@example.com DATABASE_URL="postgres://…neon…"
 ```
+
+## 6. Your own domain
+
+Settings → Domains → add `yourdomain.com`, follow the DNS steps, then change `WEB_ORIGIN` and `API_PUBLIC_URL` to `https://yourdomain.com` and redeploy.
 
 ## Google sign-in
 
 1. Google Cloud console → APIs & Services → Credentials → Create OAuth client ID → Web application.
-2. Authorised redirect URI: `https://api.mirror.app/v1/auth/google/callback` (and `http://localhost:8080/v1/auth/google/callback` for development).
-3. Put the client ID and secret in the API's environment.
+2. Authorised redirect URI: `https://yourdomain.com/v1/auth/google/callback` (plus `http://localhost:8080/v1/auth/google/callback` for development).
+3. Put the client ID and secret in Vercel's env vars and redeploy.
 4. Fill in the OAuth consent screen (app name, logo, privacy policy link) and publish it.
+
+## Limits to know
+
+- Images are shrunk in the browser to max 2048px before upload. The server accepts up to 4 MB, which is Vercel's request size limit.
+- The rate limiter counts per running copy of the API. Move it to Redis (Upstash, also in Vercel Storage) before the big launch.
+- Hobby plan is for testing only. Upgrade to Pro before ads, sales or the public push.
 
 ## Before launch checklist
 
@@ -69,6 +77,6 @@ DATABASE_URL="…production…" make admin email=you@example.com
 - [ ] Lawyer confirms the guardian-consent wording on `/guardian/[token]`
 - [ ] Real SMTP set up, and the guardian email tested end to end
 - [ ] `JWT_SECRET` set, https everywhere
-- [ ] Daily database backups switched on
+- [ ] Neon backups/point-in-time restore checked
 - [ ] At least one admin checking the report queue every day (target: within 24 hours)
 - [ ] Image hash-matching for child-abuse material (e.g. Cloudflare CSAM Scanning Tool or Microsoft PhotoDNA) switched on before public launch
