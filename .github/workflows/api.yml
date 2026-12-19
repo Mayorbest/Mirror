@@ -1,0 +1,45 @@
+name: API
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/api/**", "packages/api-spec/**", ".github/workflows/api.yml"]
+  pull_request:
+    paths: ["services/api/**", "packages/api-spec/**", ".github/workflows/api.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mirror
+          POSTGRES_PASSWORD: mirror
+          POSTGRES_DB: mirror
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mirror -d mirror"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://mirror:mirror@localhost:5432/mirror?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - name: Apply migrations up, down and up again
+        run: |
+          make migrate
+          make migrate-down
+          make migrate
+      - name: Format check
+        working-directory: services/api
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: Vet and test
+        working-directory: services/api
+        run: go vet ./... && go test ./...
+      - name: Build
+        working-directory: services/api
+        run: go build -o bin/api ./cmd/api

@@ -1,0 +1,29 @@
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/web/**", "packages/**", "pnpm-lock.yaml", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["apps/web/**", "packages/**", "pnpm-lock.yaml", ".github/workflows/web.yml"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generated client matches the spec
+        run: |
+          pnpm --filter @mirror/api-client generate
+          git diff --exit-code packages/api-client/src/schema.ts
+      - run: pnpm -r typecheck
+      - run: pnpm --filter @mirror/web lint
+      - run: pnpm --filter @mirror/web build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080
