@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Logo, LogoMark } from "@/components/logo";
 import { useSession } from "@/lib/session";
+import { landingImages, type LandingImage } from "./landing-images";
 
 const communities = [
   { slug: "native-fashion", name: "Native Fashion", line: "Aso-oke, adire, kente, ankara" },
@@ -39,6 +41,18 @@ const safety = [
   ["Report and block", "Every post, comment and profile can be reported. Repeat rule-breakers are removed."],
 ];
 
+const cultureFallback = ["from-[#0d2745] to-[#1a3a5e]", "from-[#c18b2c] to-[#e0b862]", "from-[#6b4a3a] to-[#b86a44]", "from-[#6b7d5a] to-[#c4a872]", "from-[#1a3a5e] to-[#4a6278]", "from-[#8b6e4e] to-[#c18b2c]"];
+
+/** A photo from landing-images.ts, or a brand gradient while none is set. */
+function Photo({ image, gradient, className }: { image: LandingImage; gradient: string; className: string }) {
+  if (!image) return <div aria-hidden="true" className={`${className} bg-gradient-to-br ${gradient}`} />;
+  return (
+    <div className={`${className} relative overflow-hidden bg-navy`}>
+      <Image src={image.src} alt={image.alt} fill sizes="(max-width: 768px) 80vw, 400px" className="object-cover" />
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const { user } = useSession();
   const router = useRouter();
@@ -60,7 +74,7 @@ export default function LandingPage() {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Link href="/login" className="hidden min-h-10 items-center rounded-full px-4 text-sm font-medium sm:inline-flex">Sign in</Link>
-            <Link href="/signup" className="inline-flex min-h-10 items-center rounded-full bg-gold px-5 text-xs font-bold tracking-wide text-navy">JOIN MIRROR</Link>
+            <Link href="/signup" className="inline-flex min-h-10 items-center rounded-full bg-gold px-5 text-xs font-bold tracking-wide text-on-gold">JOIN MIRROR</Link>
           </div>
         </div>
       </header>
@@ -77,16 +91,16 @@ export default function LandingPage() {
               Share your looks, join communities for every style and culture, and discover the makers behind them. All in one place, made in Lagos for the world.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-gold px-7 text-sm font-bold tracking-wide text-navy">JOIN MIRROR, IT&apos;S FREE</Link>
+              <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-gold px-7 text-sm font-bold tracking-wide text-on-gold">JOIN MIRROR, IT&apos;S FREE</Link>
               <Link href="/explore" className="inline-flex min-h-12 items-center rounded-full border border-white/30 px-7 text-sm font-bold tracking-wide">BROWSE FIRST</Link>
             </div>
             <p className="mt-4 text-sm text-on-navy-muted">No account needed to look around.</p>
           </div>
 
           {/* A preview of the feed, drawn in CSS */}
-          <div aria-hidden="true" className="relative mx-auto h-[420px] w-full max-w-[380px] flex-[0_1_380px]">
+          <div className="relative mx-auto h-[420px] w-full max-w-[380px] flex-[0_1_380px]">
             <div className="absolute top-6 left-0 w-[78%] rotate-[-4deg] rounded-2xl bg-white/10 p-3 backdrop-blur">
-              <div className="aspect-[4/5] rounded-xl bg-gradient-to-br from-[#2a4a6e] to-[#0d2745]" />
+              <Photo image={landingImages.heroBack} gradient="from-[#2a4a6e] to-[#0d2745]" className="aspect-[4/5] rounded-xl" />
               <div className="mt-3 h-2.5 w-2/3 rounded bg-white/30" />
               <div className="mt-2 h-2.5 w-1/3 rounded bg-white/20" />
             </div>
@@ -98,11 +112,11 @@ export default function LandingPage() {
                   <p className="text-muted">in Native Fashion</p>
                 </div>
               </div>
-              <div className="mt-3 aspect-[4/3] rounded-lg bg-gradient-to-br from-[#c18b2c] to-[#8a5f17]" />
+              <Photo image={landingImages.heroMain} gradient="from-[#c18b2c] to-[#8a5f17]" className="mt-3 aspect-[4/3] rounded-lg" />
               <p className="mt-3 text-sm leading-5">Indigo adire two-piece for owambe season. Hand-dyed in Abeokuta.</p>
               <div className="mt-2 flex gap-4 text-xs text-muted"><span>412 likes</span><span>58 comments</span></div>
             </div>
-            <div className="absolute top-0 right-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold text-navy shadow-lg">
+            <div className="absolute top-0 right-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold text-on-gold shadow-lg">
               <LogoMark size={30} />
             </div>
           </div>
@@ -112,14 +126,14 @@ export default function LandingPage() {
       {/* Three in one */}
       <section className="mx-auto max-w-6xl px-5 py-20">
         <p className="text-[11px] tracking-[0.25em] text-gold-text uppercase">One app</p>
-        <h2 className="mt-3 max-w-2xl font-heading text-3xl font-semibold text-navy md:text-4xl">Talk about it, shop it, hire for it.</h2>
+        <h2 className="mt-3 max-w-2xl font-heading text-3xl font-semibold text-heading md:text-4xl">Talk about it, shop it, hire for it.</h2>
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {pillars.map((p) => (
             <div key={p.title} className="rounded-card border border-stroke bg-card p-6">
               <span className={`inline-block rounded px-2 py-1 text-[11px] font-bold tracking-wide ${p.tag === "Live now" ? "bg-navy text-white" : "bg-gold-tint text-gold-text"}`}>
                 {p.tag.toUpperCase()}
               </span>
-              <h3 className="mt-4 font-heading text-xl font-semibold text-navy">{p.title}</h3>
+              <h3 className="mt-4 font-heading text-xl font-semibold text-heading">{p.title}</h3>
               <p className="mt-2 text-[15px] leading-6 text-muted">{p.body}</p>
             </div>
           ))}
@@ -132,7 +146,7 @@ export default function LandingPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[11px] tracking-[0.25em] text-gold-text uppercase">Communities</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold text-navy md:text-4xl">Find your people.</h2>
+              <h2 className="mt-3 font-heading text-3xl font-semibold text-heading md:text-4xl">Find your people.</h2>
             </div>
             <Link href="/communities" className="text-sm font-medium text-gold-text hover:underline">See all communities →</Link>
           </div>
@@ -143,7 +157,7 @@ export default function LandingPage() {
                   {c.name.slice(0, 2).toUpperCase()}
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-heading text-lg font-semibold text-navy group-hover:underline">{c.name}</span>
+                  <span className="block font-heading text-lg font-semibold text-heading group-hover:underline">{c.name}</span>
                   <span className="block text-sm text-muted">{c.line}</span>
                 </span>
               </Link>
@@ -156,14 +170,14 @@ export default function LandingPage() {
       <section className="mx-auto flex max-w-6xl flex-wrap items-center gap-10 px-5 py-20">
         <div className="flex-[1_1_380px]">
           <p className="text-[11px] tracking-[0.25em] text-gold-text uppercase">Culture & heritage</p>
-          <h2 className="mt-3 font-heading text-3xl font-semibold text-navy md:text-4xl">More than clothes.</h2>
+          <h2 className="mt-3 font-heading text-3xl font-semibold text-heading md:text-4xl">More than clothes.</h2>
           <p className="mt-4 max-w-xl text-[17px] leading-7 text-muted">
             Festivals, landmarks, crafts, food and music sit right next to fashion on Mirror. Share the Olumo Rock sunrise, the dyers at Itoku market or your grandmother&apos;s aso-oke, and the stories behind them.
           </p>
         </div>
-        <div className="grid flex-[1_1_380px] grid-cols-3 gap-3" aria-hidden="true">
-          {["from-[#0d2745] to-[#1a3a5e]", "from-[#c18b2c] to-[#e0b862]", "from-[#6b4a3a] to-[#b86a44]", "from-[#6b7d5a] to-[#c4a872]", "from-[#1a3a5e] to-[#4a6278]", "from-[#8b6e4e] to-[#c18b2c]"].map((g) => (
-            <div key={g} className={`aspect-square rounded-xl bg-gradient-to-br ${g}`} />
+        <div className="grid flex-[1_1_380px] grid-cols-3 gap-3">
+          {cultureFallback.map((g, i) => (
+            <Photo key={g} image={landingImages.culture[i] ?? null} gradient={g} className="aspect-square rounded-xl" />
           ))}
         </div>
       </section>
@@ -186,17 +200,17 @@ export default function LandingPage() {
 
       {/* Final call */}
       <section className="mx-auto max-w-6xl px-5 py-20 text-center">
-        <h2 className="mx-auto max-w-2xl font-heading text-3xl font-semibold text-navy md:text-4xl">Your style has a home.</h2>
+        <h2 className="mx-auto max-w-2xl font-heading text-3xl font-semibold text-heading md:text-4xl">Your style has a home.</h2>
         <p className="mt-3 text-muted">Free to join. Ages 13 and up.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-gold px-7 text-sm font-bold tracking-wide text-navy">CREATE YOUR ACCOUNT</Link>
-          <Link href="/login" className="inline-flex min-h-12 items-center rounded-full border border-stroke bg-white px-7 text-sm font-bold tracking-wide text-ink">SIGN IN</Link>
+          <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-gold px-7 text-sm font-bold tracking-wide text-on-gold">CREATE YOUR ACCOUNT</Link>
+          <Link href="/login" className="inline-flex min-h-12 items-center rounded-full border border-stroke bg-field px-7 text-sm font-bold tracking-wide text-ink">SIGN IN</Link>
         </div>
       </section>
 
       <footer className="border-t border-stroke">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-muted">
-          <span className="text-navy"><Logo /></span>
+          <span className="text-heading"><Logo /></span>
           <nav aria-label="Footer" className="flex flex-wrap gap-5">
             <Link href="/explore" className="hover:text-ink">Explore</Link>
             <Link href="/communities" className="hover:text-ink">Communities</Link>

@@ -47,7 +47,7 @@ export default function SignUpPage() {
     <div className="flex flex-col gap-6">
       <div>
         <Kicker>Step {step} of 2</Kicker>
-        <h1 className="mt-2 font-heading text-3xl font-semibold text-navy">{step === 1 ? "Join Mirror" : "When's your birthday?"}</h1>
+        <h1 className="mt-2 font-heading text-3xl font-semibold text-heading">{step === 1 ? "Join Mirror" : "When's your birthday?"}</h1>
         <p className="mt-1 text-sm text-muted">
           {step === 1 ? "Fashion, culture and lifestyle, in one place." : "Mirror is for ages 13 and up."}
         </p>
@@ -69,7 +69,7 @@ export default function SignUpPage() {
           <DobInput value={f.dateOfBirth} onChange={(v) => setF({ ...f, dateOfBirth: v })} />
           {teen && (
             <Alert tone="info">
-              <p className="font-heading font-semibold text-navy">You&apos;ll get a teen account</p>
+              <p className="font-heading font-semibold text-heading">You&apos;ll get a teen account</p>
               <p className="mt-1 text-muted">
                 Because you&apos;re under 18, the law needs a parent or guardian to approve it. You can post, comment, follow people and join communities. Adults-only communities stay hidden.
               </p>

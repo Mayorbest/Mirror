@@ -41,7 +41,7 @@ function FinishGoogle() {
     <div className="flex flex-col gap-5">
       <div>
         <Kicker>Almost there</Kicker>
-        <h1 className="mt-2 font-heading text-3xl font-semibold text-navy">Finish joining{params.get("name") ? `, ${params.get("name")}` : ""}</h1>
+        <h1 className="mt-2 font-heading text-3xl font-semibold text-heading">Finish joining{params.get("name") ? `, ${params.get("name")}` : ""}</h1>
         <p className="mt-1 text-sm text-muted">Pick a username and tell us your birthday.</p>
       </div>
       <Field label="USERNAME" hint="Lowercase letters, numbers, _ and ."><input className={inputClass} value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().trim())} /></Field>

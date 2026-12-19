@@ -34,7 +34,7 @@ export default function GuardianPage() {
       <Kicker>Parent or guardian approval</Kicker>
       {consent.status === "pending" && (
         <>
-          <h1 className="font-heading text-3xl font-semibold text-navy">Approve @{consent.teenUsername}&apos;s Mirror account?</h1>
+          <h1 className="font-heading text-3xl font-semibold text-heading">Approve @{consent.teenUsername}&apos;s Mirror account?</h1>
           <div className="text-[15px] leading-6 text-ink">
             <p>Mirror is a fashion, culture and lifestyle community. With a teen account, @{consent.teenUsername} can:</p>
             <ul className="mt-2 list-disc pl-5 text-muted">

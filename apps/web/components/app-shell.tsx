@@ -82,19 +82,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Icon d={l.icon} />
             <span className="flex-1">{l.label}</span>
             {"badge" in l && l.badge ? (
-              <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold text-navy">{l.badge}</span>
+              <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold text-on-gold">{l.badge}</span>
             ) : null}
           </Link>
         ))}
         <div className="mt-4">
           {user ? (
-            <Link href="/new" className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold text-xs font-bold tracking-wide text-navy">
+            <Link href="/new" className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold text-xs font-bold tracking-wide text-on-gold">
               <Icon d={icons.plus} /> CREATE POST
             </Link>
           ) : (
             !loading && (
               <div className="flex flex-col gap-2">
-                <Link href="/signup" className="flex min-h-11 items-center justify-center rounded-lg bg-gold text-xs font-bold tracking-wide text-navy">
+                <Link href="/signup" className="flex min-h-11 items-center justify-center rounded-lg bg-gold text-xs font-bold tracking-wide text-on-gold">
                   JOIN MIRROR
                 </Link>
                 <Link href="/login" className="flex min-h-11 items-center justify-center rounded-lg border border-white/20 text-xs font-bold tracking-wide">
@@ -126,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around bg-navy px-2 pt-1.5 pb-3 text-on-navy md:hidden">
           <Link href="/home" aria-label="Home" className="p-3"><Icon d={icons.home} className={active("/home") ? "text-gold" : ""} /></Link>
           <Link href="/explore" aria-label="Explore" className="p-3"><Icon d={icons.explore} className={active("/explore") ? "text-gold" : ""} /></Link>
-          <Link href={user ? "/new" : "/signup"} aria-label="Create post" className="flex h-12 w-12 items-center justify-center rounded-full bg-gold text-navy"><Icon d={icons.plus} /></Link>
+          <Link href={user ? "/new" : "/signup"} aria-label="Create post" className="flex h-12 w-12 items-center justify-center rounded-full bg-gold text-on-gold"><Icon d={icons.plus} /></Link>
           <Link href={user ? "/notifications" : "/communities"} aria-label={user ? "Notifications" : "Communities"} className="relative p-3">
             <Icon d={user ? icons.bell : icons.communities} />
             {user && unread > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-gold" />}

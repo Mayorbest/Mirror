@@ -70,7 +70,7 @@ export default function CommunitiesPage() {
             <Link key={c.slug} href={`/c/${c.slug}`}>
               <Card className="flex h-full flex-col gap-1 p-5 hover:border-gold">
                 <div className="flex items-center gap-2">
-                  <h2 className="font-heading text-lg font-semibold text-navy">{c.name}</h2>
+                  <h2 className="font-heading text-lg font-semibold text-heading">{c.name}</h2>
                   {c.minAge === 18 && <span className="rounded bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">18+</span>}
                   {c.isMember && <span className="rounded bg-gold-tint px-1.5 py-0.5 text-[10px] font-bold text-gold-text">JOINED</span>}
                 </div>

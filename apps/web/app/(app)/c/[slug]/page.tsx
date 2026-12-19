@@ -48,11 +48,11 @@ export default function CommunityPage() {
       <Card className="overflow-hidden">
         <div className="h-28 bg-navy" />
         <div className="-mt-9 flex flex-wrap items-end gap-4 px-6 pb-5">
-          <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-4 border-card bg-gold font-heading text-2xl font-semibold text-navy">
+          <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-4 border-card bg-gold font-heading text-2xl font-semibold text-on-gold">
             {c.name.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0 flex-[1_1_220px]">
-            <h1 className="flex items-center gap-2 font-heading text-2xl font-semibold text-navy">
+            <h1 className="flex items-center gap-2 font-heading text-2xl font-semibold text-heading">
               {c.name}
               {c.minAge === 18 && <span className="rounded bg-navy px-1.5 py-0.5 font-body text-[11px] font-bold text-white">18+</span>}
             </h1>
@@ -75,7 +75,7 @@ export default function CommunityPage() {
             </Card>
           )}
           <Card className="p-5">
-            <h2 className="mb-3 font-heading font-semibold text-navy">Community rules</h2>
+            <h2 className="mb-3 font-heading font-semibold text-heading">Community rules</h2>
             <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-5">
               {rules.map((r) => <li key={r}>{r}</li>)}
             </ol>

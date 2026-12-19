@@ -8,7 +8,7 @@ export function GoogleButton({ label = "Continue with Google" }: { label?: strin
   return (
     <a
       href={`${API_URL}/v1/auth/google/start`}
-      className="flex min-h-12 items-center justify-center gap-3 rounded-[10px] border border-stroke bg-white text-sm font-medium text-ink hover:bg-bg"
+      className="flex min-h-12 items-center justify-center gap-3 rounded-[10px] border border-stroke bg-field text-sm font-medium text-ink hover:bg-bg"
     >
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
         <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -34,7 +34,7 @@ export function WaitingForGuardian({ email, guardian }: { email: string; guardia
   };
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="font-heading text-3xl font-semibold text-navy">Ask your guardian to check their email</h1>
+      <h1 className="font-heading text-3xl font-semibold text-heading">Ask your guardian to check their email</h1>
       <p className="text-muted">
         We sent an approval link{guardian ? <> to <b className="text-ink">{guardian}</b></> : " to your parent or guardian"}. Your account goes live as soon as they approve. The link works for 7 days.
       </p>

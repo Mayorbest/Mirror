@@ -177,7 +177,7 @@ function AdForm({ initial, id, onDone, onCancel }: { initial: AdInput; id?: stri
 
   return (
     <Card className="flex flex-col gap-4 p-5">
-      <h2 className="font-heading text-lg font-semibold text-navy">{id ? "Edit ad" : "New ad"}</h2>
+      <h2 className="font-heading text-lg font-semibold text-heading">{id ? "Edit ad" : "New ad"}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="ADVERTISER"><input className={inputClass} maxLength={80} value={a.advertiser} onChange={(e) => setA({ ...a, advertiser: e.target.value })} /></Field>
         <Field label="CATEGORY">

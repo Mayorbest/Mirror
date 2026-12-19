@@ -53,7 +53,7 @@ export default function ProfilePage() {
         <div className="flex flex-wrap items-start gap-4">
           <Avatar src={p.avatarUrl} name={name} size={80} />
           <div className="min-w-0 flex-[1_1_200px]">
-            <h1 className="font-heading text-2xl font-semibold text-navy">{name}</h1>
+            <h1 className="font-heading text-2xl font-semibold text-heading">{name}</h1>
             <p className="text-sm text-muted">@{p.username}</p>
             {p.bio && <p className="mt-3 text-[15px] leading-6 whitespace-pre-line">{p.bio}</p>}
             {p.instagram && (
@@ -77,7 +77,7 @@ export default function ProfilePage() {
                   <>
                     <button aria-label="More options" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className="h-9 w-9 rounded-full border border-stroke text-muted hover:bg-bg">⋯</button>
                     {menu && (
-                      <div role="menu" className="absolute top-11 right-0 z-10 w-44 rounded-[10px] border border-stroke bg-white p-1 shadow-lg">
+                      <div role="menu" className="absolute top-11 right-0 z-10 w-44 rounded-[10px] border border-stroke bg-field p-1 shadow-lg">
                         <button role="menuitem" onClick={() => { setMenu(false); setReporting(true); }} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">Report account</button>
                         <button role="menuitem" onClick={block} className="block min-h-10 w-full rounded-md px-3 text-left text-sm text-error hover:bg-bg">{p.isBlocked ? "Unblock" : "Block"}</button>
                       </div>

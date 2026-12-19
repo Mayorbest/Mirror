@@ -48,7 +48,7 @@ function LoginForm() {
     <form onSubmit={submit} className="flex flex-col gap-5">
       <div>
         <Kicker>Welcome back</Kicker>
-        <h1 className="mt-2 font-heading text-3xl font-semibold text-navy">Sign in to Mirror</h1>
+        <h1 className="mt-2 font-heading text-3xl font-semibold text-heading">Sign in to Mirror</h1>
       </div>
       <GoogleButton />
       <div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-stroke" />OR USE EMAIL<span className="h-px flex-1 bg-stroke" /></div>

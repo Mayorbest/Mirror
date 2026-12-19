@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Avatar, Button, Card, Field, inputClass, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage, uploadImage, type User } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { ThemePicker } from "@/components/theme";
 
 export default function SettingsPage() {
   const { user, loading } = useSession();
@@ -65,8 +66,13 @@ function SettingsForm({ user }: { user: User }) {
         <Button variant="gold" onClick={save} disabled={busy}>{busy ? "Saving…" : "SAVE"}</Button>
       </Card>
 
+      <Card className="flex flex-col gap-3 p-6">
+        <h2 className="font-heading text-lg font-semibold text-heading">Appearance</h2>
+        <ThemePicker />
+      </Card>
+
       <Card className="flex flex-col gap-2 p-6 text-sm">
-        <h2 className="font-heading text-lg font-semibold text-navy">Account</h2>
+        <h2 className="font-heading text-lg font-semibold text-heading">Account</h2>
         <p><span className="text-muted">Username:</span> @{user.username}</p>
         {user.email && <p><span className="text-muted">Email:</span> {user.email}</p>}
         <p><span className="text-muted">Account type:</span> {user.accountType === "teen" ? "Teen (under 18)" : "Member"}</p>

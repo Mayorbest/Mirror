@@ -21,7 +21,7 @@ export default function ExplorePage() {
       </div>
       <aside className="flex-[1_1_260px] md:max-w-xs">
         <Card className="p-5">
-          <h2 className="mb-3 font-heading font-semibold text-navy">Communities</h2>
+          <h2 className="mb-3 font-heading font-semibold text-heading">Communities</h2>
           <ul className="flex flex-col gap-3">
             {communities.map((c) => (
               <li key={c.slug} className="flex items-center justify-between gap-2 text-sm">
