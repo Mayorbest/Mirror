@@ -4,8 +4,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -35,8 +37,13 @@ func ClientIP(r *http.Request) string {
 	return host
 }
 
-// SameOrigin blocks cross-site form posts (CSRF). Requests that change data must
-// come from the web app or carry no Origin header (curl, mobile apps).
+// SameOrigin blocks cross-site form posts (CSRF). A request that changes data is
+// allowed when any of these is true:
+//   - it has no Origin header (curl, mobile apps; browsers always send one on POST)
+//   - the browser marks it Sec-Fetch-Site: same-origin (pages can't fake this header)
+//   - its Origin is the same site the request was sent to (e.g. any Vercel address
+//     of this deployment, where the site and API share one address)
+//   - its Origin is one of the configured addresses (WEB_ORIGIN, API_PUBLIC_URL)
 func SameOrigin(allowed ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +53,7 @@ func SameOrigin(allowed ...string) func(http.Handler) http.Handler {
 				return
 			}
 			origin := r.Header.Get("Origin")
-			if origin == "" {
+			if origin == "" || r.Header.Get("Sec-Fetch-Site") == "same-origin" || sameHost(origin, r) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -56,9 +63,27 @@ func SameOrigin(allowed ...string) func(http.Handler) http.Handler {
 					return
 				}
 			}
+			slog.Warn("blocked cross-site request", "origin", origin, "host", requestHost(r), "path", r.URL.Path, "allowed", allowed)
 			Error(w, http.StatusForbidden, "bad_origin", "Requests must come from the Mirror app.")
 		})
 	}
+}
+
+// requestHost is the address the browser sent the request to. Behind Vercel's
+// router that's in X-Forwarded-Host, which Vercel sets itself.
+func requestHost(r *http.Request) string {
+	if h := r.Header.Get("X-Forwarded-Host"); h != "" {
+		return strings.TrimSpace(strings.Split(h, ",")[0])
+	}
+	return r.Host
+}
+
+func sameHost(origin string, r *http.Request) bool {
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return strings.EqualFold(u.Host, requestHost(r))
 }
 
 // RateLimiter allows `limit` requests per `window` per key (usually an IP). In memory,
