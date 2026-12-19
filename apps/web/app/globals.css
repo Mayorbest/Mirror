@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "@mirror/design-tokens/tokens.css";
+
+/*
+ * Expose the Figma tokens to Tailwind, so classes like
+ * bg-navy, text-gold-text, border-stroke, font-heading just work.
+ */
+@theme inline {
+  --color-navy: var(--mirror-navy);
+  --color-gold: var(--mirror-gold);
+  --color-gold-text: var(--mirror-gold-text);
+  --color-gold-tint: var(--mirror-gold-tint);
+  --color-bg: var(--mirror-bg);
+  --color-card: var(--mirror-card);
+  --color-stroke: var(--mirror-stroke);
+  --color-ink: var(--mirror-text);
+  --color-muted: var(--mirror-text-muted);
+  --color-on-navy: var(--mirror-text-on-navy);
+  --color-on-navy-muted: var(--mirror-text-on-navy-muted);
+  --color-success: var(--mirror-success);
+  --color-error: var(--mirror-error);
+
+  --font-logo: var(--font-fraunces), var(--mirror-font-logo);
+  --font-heading: var(--font-josefin), var(--mirror-font-heading);
+  --font-body: var(--font-roboto), var(--mirror-font-body);
+
+  --radius-card: var(--mirror-radius-md);
+}
+
+body {
+  background: var(--mirror-bg);
+  color: var(--mirror-text);
+  font-family: var(--font-body);
+}
