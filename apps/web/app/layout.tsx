@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { themeScript } from "@/components/theme";
 import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
@@ -13,9 +14,18 @@ export const metadata: Metadata = {
   description: "Fashion, culture and lifestyle: communities, creators and independent designers.",
 };
 
+export const viewport: Viewport = {
+  // Colour of the phone's browser bar: Mirror navy in both themes.
+  themeColor: "#0d2745",
+};
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${josefin.variable} ${roboto.variable}`}>
+    // suppressHydrationWarning: the theme script may set data-theme before React loads.
+    <html lang="en" suppressHydrationWarning className={`${fraunces.variable} ${josefin.variable} ${roboto.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-screen antialiased">
         <SessionProvider>{children}</SessionProvider>
       </body>

@@ -9,11 +9,11 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variants = {
-  gold: "bg-gold text-navy hover:brightness-95",
+  gold: "bg-gold text-on-gold hover:brightness-95",
   navy: "bg-navy text-on-navy hover:brightness-125",
-  outline: "border border-stroke bg-white text-ink hover:bg-bg",
+  outline: "border border-stroke bg-field text-ink hover:bg-bg",
   ghost: "text-muted hover:bg-bg hover:text-ink",
-  danger: "border border-error bg-white text-error hover:bg-error/5",
+  danger: "border border-error bg-field text-error hover:bg-error/5",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -72,7 +72,7 @@ export function Field({
 }
 
 export const inputClass =
-  "min-h-12 w-full rounded-[10px] border border-stroke bg-white px-3.5 text-[15px] text-ink outline-none focus:border-navy focus:ring-2 focus:ring-navy/15";
+  "min-h-12 w-full rounded-[10px] border border-stroke bg-field px-3.5 text-[15px] text-ink outline-none focus:border-heading focus:ring-2 focus:ring-heading/15";
 
 export function Alert({ children, tone = "error" }: { children: React.ReactNode; tone?: "error" | "info" | "success" }) {
   const tones = {
@@ -92,13 +92,13 @@ export function Kicker({ children }: { children: React.ReactNode }) {
 }
 
 export function PageTitle({ children }: { children: React.ReactNode }) {
-  return <h1 className="font-heading text-2xl font-semibold text-navy md:text-3xl">{children}</h1>;
+  return <h1 className="font-heading text-2xl font-semibold text-heading md:text-3xl">{children}</h1>;
 }
 
 export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <Card className="px-6 py-10 text-center">
-      <p className="font-heading text-lg font-semibold text-navy">{title}</p>
+      <p className="font-heading text-lg font-semibold text-heading">{title}</p>
       {children && <div className="mt-2 text-sm text-muted">{children}</div>}
     </Card>
   );

@@ -14,6 +14,9 @@
   --color-card: var(--mirror-card);
   --color-stroke: var(--mirror-stroke);
   --color-ink: var(--mirror-text);
+  --color-heading: var(--mirror-heading);
+  --color-field: var(--mirror-field);
+  --color-on-gold: var(--mirror-on-gold);
   --color-muted: var(--mirror-text-muted);
   --color-on-navy: var(--mirror-text-on-navy);
   --color-on-navy-muted: var(--mirror-text-on-navy-muted);

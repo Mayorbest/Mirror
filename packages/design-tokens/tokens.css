@@ -7,8 +7,11 @@
  *   --mirror-text-muted  #5F6B7D  (Figma #8C97A8 is too light for body text)
  */
 :root {
+  color-scheme: light;
+
   /* Brand */
   --mirror-navy: #0d2745;
+  --mirror-on-gold: #0d2745; /* text on gold buttons, same in both themes */
   --mirror-gold: #c18b2c;
   --mirror-gold-text: #946a1e;
   --mirror-gold-tint: #fbf6ec;
@@ -17,9 +20,11 @@
   --mirror-bg: #f0f2f6;
   --mirror-card: #fdfdfd;
   --mirror-stroke: #e6e9ef;
+  --mirror-field: #ffffff; /* inputs, menus, outline buttons */
 
   /* Text */
   --mirror-text: #0a0a0a;
+  --mirror-heading: #0d2745;
   --mirror-text-muted: #5f6b7d;
   --mirror-text-on-navy: #ffffff;
   --mirror-text-on-navy-muted: #dce2ea;
@@ -37,4 +42,43 @@
   --mirror-radius-sm: 8px;
   --mirror-radius-md: 12px;
   --mirror-radius-pill: 999px;
+}
+
+/*
+ * Dark theme. Used when the phone or computer is set to dark mode, unless the
+ * person picked "Light" in Settings; or always when they picked "Dark".
+ * Gold, white-on-navy and the fonts stay the same.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --mirror-navy: #0f2b4c;
+    --mirror-gold-text: #dcab55;
+    --mirror-gold-tint: #2a2213;
+    --mirror-bg: #070c16;
+    --mirror-card: #101a2b;
+    --mirror-stroke: #23314a;
+    --mirror-field: #0c1524;
+    --mirror-text: #e8edf4;
+    --mirror-heading: #f2f5fa;
+    --mirror-text-muted: #9eabbd;
+    --mirror-success: #4fb37e;
+    --mirror-error: #ec6b5e;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --mirror-navy: #0f2b4c;
+  --mirror-gold-text: #dcab55;
+  --mirror-gold-tint: #2a2213;
+  --mirror-bg: #070c16;
+  --mirror-card: #101a2b;
+  --mirror-stroke: #23314a;
+  --mirror-field: #0c1524;
+  --mirror-text: #e8edf4;
+  --mirror-heading: #f2f5fa;
+  --mirror-text-muted: #9eabbd;
+  --mirror-success: #4fb37e;
+  --mirror-error: #ec6b5e;
 }
