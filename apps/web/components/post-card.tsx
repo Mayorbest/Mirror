@@ -66,7 +66,7 @@ export function PostCard({ post, onDeleted, linkToPost = true }: { post: Post; o
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
           </button>
           {menuOpen && (
-            <div role="menu" className="absolute right-0 z-10 mt-1 w-48 rounded-[10px] border border-stroke bg-white p-1 shadow-lg">
+            <div role="menu" className="absolute right-0 z-10 mt-1 w-48 rounded-[10px] border border-stroke bg-field p-1 shadow-lg">
               {mine || user?.role === "admin" ? (
                 <button role="menuitem" onClick={remove} className="block min-h-10 w-full rounded-md px-3 text-left text-sm text-error hover:bg-bg">Delete post</button>
               ) : null}

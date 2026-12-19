@@ -7,10 +7,16 @@ Ads are added and changed from the **Admin → Ads** page in the web app. No cod
 Only admins. To make someone an admin, they sign up first, then a developer runs:
 
 ```bash
-make admin email=their@email.com
+make admin email=their@email.com DATABASE_URL="postgres://...neon..."
 ```
 
-They refresh the site and an **Admin** link appears in the sidebar.
+Or, without a terminal, in Neon's SQL Editor:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'their@email.com';
+```
+
+They sign out and back in, and an **Admin** link appears in the sidebar.
 
 ## Add an ad
 
@@ -20,7 +26,7 @@ They refresh the site and an **Admin** link appears in the sidebar.
    - **Category:** fashion, beauty, hair, jewellery, footwear, photography, events, travel or lifestyle. Anything outside these isn't allowed.
    - **Headline** (up to 90 characters) and optional **text** (up to 200).
    - **Link:** where a tap goes. Must start with `https://`.
-   - **Image:** click *Upload image*. Use a landscape photo, ideally 1200 × 628 px, under 8 MB.
+   - **Image:** click *Upload image*. Use a landscape photo, ideally 1200 × 628 px. Big photos are shrunk automatically before upload.
    - **Starts / Ends:** the ad only shows between these times.
    - **Audience:** *Everyone* (teens included) or *Adults only*. Choose adults only for anything not suitable for under-18s.
    - **Active:** untick to pause without deleting.

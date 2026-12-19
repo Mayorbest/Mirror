@@ -52,7 +52,7 @@ export function ReportDialog({ target, onClose }: { target: Target | null; onClo
   return (
     <dialog ref={ref} onClose={onClose} className="m-auto w-[min(92vw,440px)] rounded-card border border-stroke p-0 backdrop:bg-navy/40">
       <div className="flex flex-col gap-4 p-6">
-        <h2 className="font-heading text-lg font-semibold text-navy">Report {target?.label}</h2>
+        <h2 className="font-heading text-lg font-semibold text-heading">Report {target?.label}</h2>
         {state === "sent" ? (
           <>
             <Alert tone="success">Thanks. Our team will look at it, usually within 24 hours.</Alert>

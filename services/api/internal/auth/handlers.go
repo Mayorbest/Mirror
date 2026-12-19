@@ -30,7 +30,7 @@ type Handler struct {
 }
 
 func New(db *pgxpool.Pool, m mailer.Mailer, cfg config.Config) *Handler {
-	return &Handler{DB: db, Mail: m, Cfg: cfg, limiter: httpx.NewRateLimiter(10, time.Minute)}
+	return &Handler{DB: db, Mail: m, Cfg: cfg, limiter: httpx.NewRateLimiter(30, time.Minute)} // 30 a minute per address: room for a group signing up on the same Wi-Fi
 }
 
 func (h *Handler) Routes(mux *http.ServeMux) {

@@ -1,7 +1,7 @@
 "use client";
 
 const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const selectClass = "min-h-12 rounded-[10px] border border-stroke bg-white px-3 text-[15px]";
+const selectClass = "min-h-12 rounded-[10px] border border-stroke bg-field px-3 text-[15px]";
 
 /** Day / month / year pickers. value and onChange use "YYYY-MM-DD"; check ageFrom() for completeness. */
 export function DobInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {

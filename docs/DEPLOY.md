@@ -35,7 +35,7 @@ Settings → Environment Variables (Production):
 | `APP_ENV` | `production` |
 | `WEB_ORIGIN` | your site URL, e.g. `https://mirror-xyz.vercel.app` (later your own domain) |
 | `API_PUBLIC_URL` | the same URL as `WEB_ORIGIN` |
-| `JWT_SECRET` | 64 random characters. PowerShell: `-join ((48..57)+(97..102) \| Get-Random -Count 64 \| % {[char]$_})` |
+| `JWT_SECRET` | 64 random characters. PowerShell: `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ($b \| % { $_.ToString('x2') }) -join ''` |
 | `MEDIA_URL_PREFIX` | from step 3 |
 | `SMTP_URL`, `EMAIL_FROM` | when the email provider is ready (until then, emails print in the API logs) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, see below |

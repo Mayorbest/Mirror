@@ -88,7 +88,7 @@ export function Composer({ community, onPosted }: { community?: string; onPosted
             {!community && (
               <>
                 <label className="sr-only" htmlFor="compose-community">Post in</label>
-                <select id="compose-community" value={target} onChange={(e) => setTarget(e.target.value)} className="min-h-9 rounded-full border border-stroke bg-white px-3 text-xs">
+                <select id="compose-community" value={target} onChange={(e) => setTarget(e.target.value)} className="min-h-9 rounded-full border border-stroke bg-field px-3 text-xs">
                   <option value="">My profile</option>
                   {communities.map((c) => (
                     <option key={c.slug} value={c.slug}>{c.name}</option>
