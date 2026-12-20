@@ -531,6 +531,7 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "bad_bio", "Bios are up to 300 characters.")
 		return
 	case avatar != "" && !media.Allowed(h.Cfg.MediaPrefixes(), avatar):
+		slog.Warn("image link not from our storage", "url", avatar, "allowed", h.Cfg.MediaPrefixes())
 		httpx.Error(w, http.StatusBadRequest, "bad_avatar", "Upload your photo first, then use the link it gives you.")
 		return
 	case ig != "" && !instagramRe.MatchString(ig):

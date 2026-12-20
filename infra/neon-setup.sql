@@ -1,0 +1,294 @@
+-- Mirror: full database setup for Neon's SQL Editor.
+-- Paste this whole file once and click Run.
+-- WARNING: it wipes everything in the database first, so only use it on a new/empty database.
+
+DROP SCHEMA IF EXISTS public CASCADE;
+CREATE SCHEMA public;
+GRANT ALL ON SCHEMA public TO CURRENT_USER;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
+
+-- ===== 000001_identity.up.sql =====
+-- Phase 1, step 1: who the users are, how they sign in, and guardian consent for teens.
+
+CREATE EXTENSION IF NOT EXISTS citext;    -- case-insensitive text for emails and usernames
+CREATE EXTENSION IF NOT EXISTS pgcrypto;  -- gen_random_uuid()
+
+-- Keeps updated_at current on every UPDATE.
+CREATE FUNCTION set_updated_at() RETURNS trigger AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TABLE users (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email          citext UNIQUE,                      -- NULL for social-only accounts without an email
+  email_verified boolean NOT NULL DEFAULT false,
+  password_hash  text,                               -- NULL for social-only accounts
+  date_of_birth  date NOT NULL,
+  account_type   text NOT NULL CHECK (account_type IN ('teen', 'member')),
+  status         text NOT NULL DEFAULT 'active'
+                 CHECK (status IN ('pending_guardian', 'active', 'suspended', 'banned')),
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  -- Under-13s are never stored.
+  CONSTRAINT users_min_age CHECK (date_of_birth <= (created_at AT TIME ZONE 'UTC')::date - INTERVAL '13 years')
+);
+CREATE TRIGGER users_updated_at BEFORE UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- One row per sign-in method: email/password lives on users; Google, Apple, Facebook and X live here.
+CREATE TABLE auth_identities (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  provider         text NOT NULL CHECK (provider IN ('google', 'apple', 'facebook', 'x')),
+  provider_user_id text NOT NULL,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider, provider_user_id)
+);
+CREATE INDEX auth_identities_user_id_idx ON auth_identities (user_id);
+
+CREATE TABLE profiles (
+  user_id      uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  username     citext NOT NULL UNIQUE CHECK (username ~ '^[a-z0-9_.]{3,30}$'),
+  display_name text CHECK (char_length(display_name) <= 60),
+  bio          text CHECK (char_length(bio) <= 300),
+  avatar_url   text,
+  instagram    text,                               -- linked handle, shown on the profile
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE TRIGGER profiles_updated_at BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Proof that a parent or guardian approved a teen account (NDPA 2023, s.31).
+CREATE TABLE guardian_consents (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id        uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  guardian_email citext NOT NULL,
+  token_hash     bytea NOT NULL UNIQUE,            -- SHA-256 of the emailed token; the token itself is never stored
+  status         text NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending', 'approved', 'declined', 'expired')),
+  expires_at     timestamptz NOT NULL,
+  decided_at     timestamptz,
+  decided_ip     inet,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX guardian_consents_user_id_idx ON guardian_consents (user_id);
+
+-- Refresh-token sessions. Access tokens are short-lived JWTs and are not stored.
+CREATE TABLE sessions (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id            uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  refresh_token_hash bytea NOT NULL UNIQUE,
+  user_agent         text,
+  ip                 inet,
+  expires_at         timestamptz NOT NULL,
+  revoked_at         timestamptz,
+  created_at         timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX sessions_user_id_idx ON sessions (user_id);
+
+-- ===== 000002_social.up.sql =====
+-- Phase 1: the community side. Follows, communities, posts, comments, likes, notifications.
+
+ALTER TABLE users
+  ADD COLUMN role      text NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  ADD COLUMN banned_at timestamptz;
+
+CREATE TABLE follows (
+  follower_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  followee_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (follower_id, followee_id),
+  CHECK (follower_id <> followee_id)
+);
+CREATE INDEX follows_followee_idx ON follows (followee_id);
+
+CREATE TABLE blocks (
+  blocker_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  blocked_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+CREATE INDEX blocks_blocked_idx ON blocks (blocked_id);
+
+CREATE TABLE communities (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug         citext NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9-]{3,50}$'),
+  name         text NOT NULL CHECK (char_length(name) BETWEEN 3 AND 50),
+  description  text CHECK (char_length(description) <= 500),
+  min_age      smallint NOT NULL DEFAULT 13 CHECK (min_age IN (13, 18)),  -- 18: hidden from teen accounts
+  created_by   uuid REFERENCES users (id) ON DELETE SET NULL,
+  member_count integer NOT NULL DEFAULT 0,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE memberships (
+  community_id uuid NOT NULL REFERENCES communities (id) ON DELETE CASCADE,
+  user_id      uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  role         text NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'moderator', 'owner')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (community_id, user_id)
+);
+CREATE INDEX memberships_user_idx ON memberships (user_id);
+
+CREATE TABLE posts (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  community_id  uuid REFERENCES communities (id) ON DELETE CASCADE,       -- NULL: posted on the author's profile
+  body          text NOT NULL DEFAULT '' CHECK (char_length(body) <= 3000),
+  media         text[] NOT NULL DEFAULT '{}' CHECK (cardinality(media) <= 4),
+  like_count    integer NOT NULL DEFAULT 0,
+  comment_count integer NOT NULL DEFAULT 0,
+  deleted_at    timestamptz,                                              -- removed by the author or a moderator
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CHECK (body <> '' OR cardinality(media) > 0)
+);
+CREATE INDEX posts_recent_idx    ON posts (created_at DESC, id DESC) WHERE deleted_at IS NULL;
+CREATE INDEX posts_author_idx    ON posts (author_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX posts_community_idx ON posts (community_id, created_at DESC) WHERE deleted_at IS NULL;
+
+CREATE TABLE comments (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id    uuid NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  author_id  uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  parent_id  uuid REFERENCES comments (id) ON DELETE CASCADE,
+  body       text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 2000),
+  deleted_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX comments_post_idx ON comments (post_id, created_at);
+
+CREATE TABLE post_likes (
+  post_id    uuid NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE notifications (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,       -- who receives it
+  kind       text NOT NULL CHECK (kind IN ('follow', 'like', 'comment', 'reply', 'strike', 'system')),
+  actor_id   uuid REFERENCES users (id) ON DELETE CASCADE,
+  post_id    uuid REFERENCES posts (id) ON DELETE CASCADE,
+  message    text NOT NULL,
+  read_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
+
+-- Counters kept correct by the database, whatever code path changes the rows.
+CREATE FUNCTION bump_like_count() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE posts SET like_count = like_count + 1 WHERE id = NEW.post_id;
+  ELSE
+    UPDATE posts SET like_count = like_count - 1 WHERE id = OLD.post_id;
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER post_likes_count AFTER INSERT OR DELETE ON post_likes
+  FOR EACH ROW EXECUTE FUNCTION bump_like_count();
+
+CREATE FUNCTION bump_comment_count() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE posts SET comment_count = comment_count + 1 WHERE id = NEW.post_id;
+  ELSIF TG_OP = 'UPDATE' AND OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL THEN
+    UPDATE posts SET comment_count = comment_count - 1 WHERE id = NEW.post_id;
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER comments_count AFTER INSERT OR UPDATE OF deleted_at ON comments
+  FOR EACH ROW EXECUTE FUNCTION bump_comment_count();
+
+CREATE FUNCTION bump_member_count() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE communities SET member_count = member_count + 1 WHERE id = NEW.community_id;
+  ELSE
+    UPDATE communities SET member_count = member_count - 1 WHERE id = OLD.community_id;
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER memberships_count AFTER INSERT OR DELETE ON memberships
+  FOR EACH ROW EXECUTE FUNCTION bump_member_count();
+
+-- ===== 000003_moderation_ads.up.sql =====
+-- Phase 1: reports, strikes (banned at 5 in 12 months) and fashion/lifestyle ads.
+
+CREATE TABLE reports (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reporter_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  target_type text NOT NULL CHECK (target_type IN ('post', 'comment', 'user')),
+  target_id   text NOT NULL,                       -- post/comment uuid, or the user's id
+  reason      text NOT NULL CHECK (reason IN ('spam', 'harassment', 'pornography', 'minor_safety', 'scam', 'threat', 'other')),
+  details     text CHECK (char_length(details) <= 1000),
+  status      text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  resolution  text CHECK (resolution IN ('dismiss', 'remove_and_strike', 'ban')),
+  note        text,
+  resolved_by uuid REFERENCES users (id) ON DELETE SET NULL,
+  resolved_at timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+-- One open report per person per target; repeats are ignored.
+CREATE UNIQUE INDEX reports_one_open_idx ON reports (reporter_id, target_type, target_id) WHERE status = 'open';
+CREATE INDEX reports_status_idx ON reports (status, created_at);
+
+CREATE TABLE strikes (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  report_id  uuid REFERENCES reports (id) ON DELETE SET NULL,
+  reason     text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX strikes_user_idx ON strikes (user_id, created_at DESC);
+
+CREATE TABLE ads (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  advertiser  text NOT NULL CHECK (char_length(advertiser) BETWEEN 1 AND 80),
+  title       text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 90),
+  body        text CHECK (char_length(body) <= 200),
+  image_url   text NOT NULL,
+  link_url    text NOT NULL CHECK (link_url LIKE 'https://%'),
+  category    text NOT NULL CHECK (category IN ('fashion', 'beauty', 'hair', 'jewellery', 'footwear', 'photography', 'events', 'travel', 'lifestyle')),
+  audience    text NOT NULL DEFAULT 'all' CHECK (audience IN ('all', 'adults')),
+  starts_at   timestamptz NOT NULL,
+  ends_at     timestamptz NOT NULL,
+  active      boolean NOT NULL DEFAULT true,
+  impressions bigint NOT NULL DEFAULT 0,
+  clicks      bigint NOT NULL DEFAULT 0,
+  created_by  uuid REFERENCES users (id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  CHECK (ends_at > starts_at)
+);
+CREATE INDEX ads_running_idx ON ads (starts_at, ends_at) WHERE active;
+CREATE TRIGGER ads_updated_at BEFORE UPDATE ON ads
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ===== 000004_seed_communities.up.sql =====
+-- Starter communities so the app isn't empty on day one. Safe to edit or delete later.
+INSERT INTO communities (slug, name, description, min_age) VALUES
+  ('native-fashion',      'Native Fashion',      'Aso-oke, adire, kente, ankara and every native look in between.', 13),
+  ('high-school-fashion', 'High School Fashion', 'Uniform hacks, prom looks and school-day style.', 13),
+  ('streetwear',          'Streetwear',          'Sneakers, drops, fits and the culture around them.', 13),
+  ('culture-heritage',    'Culture & Heritage',  'Festivals, landmarks, crafts, food, music and history.', 13),
+  ('tailoring-club',      'Tailoring Club',      'Tailors, fabrics, patterns and fittings.', 13),
+  ('beauty-hair',         'Beauty & Hair',       'Makeup, skincare, braids, wigs and barbering.', 13),
+  ('swim-lingerie',       'Swim & Lingerie',     'Swimwear and lingerie. Adults only.', 18)
+ON CONFLICT (slug) DO NOTHING;
+
+-- ===== record that steps 1-4 are done =====
+CREATE TABLE schema_migrations (version bigint NOT NULL PRIMARY KEY, dirty boolean NOT NULL);
+INSERT INTO schema_migrations VALUES (4, false);
+
+-- Should list 7 communities:
+SELECT name FROM communities ORDER BY name;

@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -170,6 +171,7 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, m := range req.Media {
 		if !media.Allowed(h.Cfg.MediaPrefixes(), m) {
+			slog.Warn("image link not from our storage", "url", m, "allowed", h.Cfg.MediaPrefixes())
 			httpx.Error(w, http.StatusBadRequest, "bad_media", "Upload images first, then attach the links you get back.")
 			return
 		}

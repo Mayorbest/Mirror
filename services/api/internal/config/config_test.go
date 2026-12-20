@@ -36,3 +36,17 @@ func TestLoadDefaults(t *testing.T) {
 		t.Fatal("local defaults should not use secure cookies or Google")
 	}
 }
+
+func TestBlobMediaPrefix(t *testing.T) {
+	cases := map[string]string{
+		"vercel_blob_rw_Ab12Cd34Ef56Gh78_SecretPart123": "https://ab12cd34ef56gh78.public.blob.vercel-storage.com/media/",
+		"":                       "",
+		"something_else":         "",
+		"vercel_blob_rw__secret": "",
+	}
+	for token, want := range cases {
+		if got := BlobMediaPrefix(token); got != want {
+			t.Errorf("BlobMediaPrefix(%q) = %q, want %q", token, got, want)
+		}
+	}
+}

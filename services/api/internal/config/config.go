@@ -72,7 +72,21 @@ func (c Config) MediaPrefixes() []string {
 	if c.MediaURLPrefix != "" {
 		p = append(p, strings.TrimRight(c.MediaURLPrefix, "/")+"/")
 	}
+	if b := BlobMediaPrefix(os.Getenv("BLOB_READ_WRITE_TOKEN")); b != "" {
+		p = append(p, b)
+	}
 	return p
+}
+
+// BlobMediaPrefix works out the Vercel Blob folder for images from the store's token
+// (vercel_blob_rw_<storeId>_<secret>), so MEDIA_URL_PREFIX doesn't have to be set by hand.
+// Only the store ID is used; the secret part never leaves this function.
+func BlobMediaPrefix(token string) string {
+	parts := strings.Split(token, "_")
+	if len(parts) < 5 || parts[0] != "vercel" || parts[1] != "blob" || parts[3] == "" {
+		return ""
+	}
+	return "https://" + strings.ToLower(parts[3]) + ".public.blob.vercel-storage.com/media/"
 }
 
 // On Vercel only /tmp is writable; elsewhere keep uploads next to the API.

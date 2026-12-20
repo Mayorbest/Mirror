@@ -55,8 +55,12 @@ func IsOurs(publicURL, u string) bool { return Allowed([]string{publicURL + "/me
 // (this API's /media/ folder or the cloud storage folder).
 func Allowed(prefixes []string, u string) bool {
 	for _, p := range prefixes {
-		name, ok := strings.CutPrefix(u, p)
-		if ok && name != "" && !strings.ContainsAny(name, "/\\?#") && filepath.Ext(name) != "" {
+		// The address part is compared without caring about capital letters.
+		if len(u) <= len(p) || !strings.EqualFold(u[:len(p)], p) {
+			continue
+		}
+		name := u[len(p):]
+		if name != "" && !strings.ContainsAny(name, "/\\?#") && filepath.Ext(name) != "" {
 			return true
 		}
 	}

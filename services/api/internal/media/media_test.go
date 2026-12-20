@@ -84,3 +84,16 @@ func TestAllowedCloudPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowedIgnoresCaseInAddress(t *testing.T) {
+	p := []string{"https://ab12.public.blob.vercel-storage.com/media/"}
+	if !Allowed(p, "https://AB12.public.blob.vercel-storage.com/media/abc.jpg") {
+		t.Error("capital letters in the address should still match")
+	}
+	if Allowed(p, "https://other.public.blob.vercel-storage.com/media/abc.jpg") {
+		t.Error("another store must not match")
+	}
+	if Allowed(p, "https://ab12.public.blob.vercel-storage.com/media/") {
+		t.Error("folder alone is not an image")
+	}
+}
