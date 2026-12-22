@@ -26,6 +26,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /v1/users/{username}", h.getProfile)
 	mux.HandleFunc("GET /v1/users/{username}/posts", h.userPosts)
+	mux.HandleFunc("GET /v1/users/{username}/communities", h.userCommunities)
 	mux.HandleFunc("POST /v1/users/{username}/follow", req(h.follow))
 	mux.HandleFunc("DELETE /v1/users/{username}/follow", req(h.unfollow))
 	mux.HandleFunc("POST /v1/users/{username}/block", req(h.block))
@@ -33,14 +34,24 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /v1/communities", h.listCommunities)
 	mux.HandleFunc("POST /v1/communities", req(h.createCommunity))
+	mux.HandleFunc("GET /v1/communities/recommended", h.recommendedCommunities)
 	mux.HandleFunc("GET /v1/communities/{slug}", h.getCommunity)
+	mux.HandleFunc("PATCH /v1/communities/{slug}", req(h.updateCommunity))
+	mux.HandleFunc("GET /v1/communities/{slug}/members", req(h.listMembers))
+	mux.HandleFunc("POST /v1/communities/{slug}/members/{username}", req(h.memberAction))
 	mux.HandleFunc("POST /v1/communities/{slug}/membership", req(h.join))
 	mux.HandleFunc("DELETE /v1/communities/{slug}/membership", req(h.leave))
 	mux.HandleFunc("GET /v1/communities/{slug}/posts", h.communityPosts)
 
 	mux.HandleFunc("POST /v1/posts", req(h.createPost))
 	mux.HandleFunc("GET /v1/posts/{id}", h.getPost)
+	mux.HandleFunc("PATCH /v1/posts/{id}", req(h.updatePost))
 	mux.HandleFunc("DELETE /v1/posts/{id}", req(h.deletePost))
+	mux.HandleFunc("POST /v1/posts/{id}/bookmark", req(h.bookmark))
+	mux.HandleFunc("DELETE /v1/posts/{id}/bookmark", req(h.unbookmark))
+	mux.HandleFunc("GET /v1/me/bookmarks", req(h.myBookmarks))
+	mux.HandleFunc("GET /v1/tags", h.popularTags)
+	mux.HandleFunc("GET /v1/tags/{tag}/posts", h.tagPosts)
 	mux.HandleFunc("POST /v1/posts/{id}/like", req(h.like))
 	mux.HandleFunc("DELETE /v1/posts/{id}/like", req(h.unlike))
 	mux.HandleFunc("GET /v1/posts/{id}/comments", h.listComments)
@@ -52,6 +63,8 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /v1/notifications", req(h.listNotifications))
 	mux.HandleFunc("POST /v1/notifications/read", req(h.markRead))
+
+	mux.HandleFunc("GET /v1/admin/communities", auth.RequireAdmin(h.adminCommunities))
 }
 
 // ProfileSummary is how a person appears next to their posts and comments.

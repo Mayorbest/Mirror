@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -48,6 +49,9 @@ func (h *Handler) Routes(mux *http.ServeMux, requireUser func(http.HandlerFunc) 
 	mux.Handle("GET /media/", http.StripPrefix("/media/", h.serve()))
 }
 
+// safeName: our uploads are named <random hex>.<ext>; anything else isn't ours.
+var safeName = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
+
 // IsOurs reports whether u is an image this API stored.
 func IsOurs(publicURL, u string) bool { return Allowed([]string{publicURL + "/media/"}, u) }
 
@@ -60,7 +64,7 @@ func Allowed(prefixes []string, u string) bool {
 			continue
 		}
 		name := u[len(p):]
-		if name != "" && !strings.ContainsAny(name, "/\\?#") && filepath.Ext(name) != "" {
+		if safeName.MatchString(name) && filepath.Ext(name) != "" {
 			return true
 		}
 	}

@@ -17,6 +17,7 @@ type Comment struct {
 	Author    ProfileSummary `json:"author"`
 	Body      string         `json:"body"`
 	Deleted   bool           `json:"deleted"`
+	CanDelete bool           `json:"canDelete"`
 	CreatedAt time.Time      `json:"createdAt"`
 }
 
@@ -49,7 +50,8 @@ func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	v := auth.ViewerFrom(ctx)
-	if p, err := h.findPost(ctx, v, id); err != nil || p == nil {
+	p, err := h.findPost(ctx, v, id)
+	if err != nil || p == nil {
 		notFound(w, "Post")
 		return
 	}
@@ -66,6 +68,7 @@ func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
 			internalError(w)
 			return
 		}
+		c.CanDelete = v != nil && !c.Deleted && (p.CanModerate || (v.Username != "" && c.Author.Username == v.Username))
 		list = append(list, c)
 	}
 	if rows.Err() != nil {
@@ -94,12 +97,24 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "bad_body", "Comments are 1 to 2,000 characters.")
 		return
 	}
-	if p, err := h.findPost(ctx, v, postID); err != nil || p == nil {
+	p, err := h.findPost(ctx, v, postID)
+	if err != nil || p == nil {
 		notFound(w, "Post")
 		return
 	}
 	var postAuthor string
-	_ = h.DB.QueryRow(ctx, `SELECT author_id::text FROM posts WHERE id = $1::uuid`, postID).Scan(&postAuthor)
+	var communityID *string
+	_ = h.DB.QueryRow(ctx, `SELECT author_id::text, community_id::text FROM posts WHERE id = $1::uuid`, postID).Scan(&postAuthor, &communityID)
+	if p.CommentsLocked && !p.CanModerate {
+		httpx.Error(w, http.StatusForbidden, "comments_locked", "Comments are turned off for this post.")
+		return
+	}
+	if communityID != nil {
+		if st := h.memberState(ctx, *communityID, v.ID); st.Restriction != "" {
+			httpx.Error(w, http.StatusForbidden, "muted", "The moderators have paused your commenting in this community.")
+			return
+		}
+	}
 
 	var parentAuthor string
 	var parent any
@@ -124,6 +139,7 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 	if parentAuthor != "" && parentAuthor != postAuthor {
 		notify.Send(ctx, h.DB, parentAuthor, v.ID, postID, "reply", "replied to your comment")
 	}
+	h.notifyMentions(ctx, req.Body, v.ID, postID, "a comment")
 	c, err := scanComment(h.DB.QueryRow(ctx, commentSelect+` AND c.id = $3::uuid`, postID, v.ID, id))
 	if err != nil {
 		internalError(w)
@@ -140,11 +156,13 @@ func (h *Handler) deleteComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	v := auth.ViewerFrom(ctx)
 	var author string
-	if err := h.DB.QueryRow(ctx, `SELECT author_id::text FROM comments WHERE id = $1::uuid AND deleted_at IS NULL`, id).Scan(&author); err != nil {
+	var communityID *string
+	if err := h.DB.QueryRow(ctx, `SELECT c.author_id::text, p.community_id::text FROM comments c JOIN posts p ON p.id = c.post_id
+		WHERE c.id = $1::uuid AND c.deleted_at IS NULL`, id).Scan(&author, &communityID); err != nil {
 		notFound(w, "Comment")
 		return
 	}
-	if author != v.ID && !v.IsAdmin() {
+	if author != v.ID && !h.canModeratePost(ctx, v, communityID) {
 		httpx.Error(w, http.StatusForbidden, "not_yours", "You can only delete your own comments.")
 		return
 	}

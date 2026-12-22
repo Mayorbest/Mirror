@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { Alert, Avatar, Button, Card, Field, inputClass, PageTitle, Spinner } from "@/components/ui";
-import { api, errorMessage, uploadImage, type User } from "@/lib/api";
+import { useEffect } from "react";
+import { Avatar, Button, Card, PageTitle, Spinner } from "@/components/ui";
+import { type User } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { ThemePicker } from "@/components/theme";
 
@@ -18,52 +18,18 @@ export default function SettingsPage() {
 }
 
 function SettingsForm({ user }: { user: User }) {
-  const { setUser, signOut } = useSession();
+  const { signOut } = useSession();
   const router = useRouter();
-  const [form, setForm] = useState({
-    displayName: user.displayName ?? "",
-    bio: user.bio ?? "",
-    instagram: user.instagram ?? "",
-    avatarUrl: user.avatarUrl ?? "",
-  });
-  const [status, setStatus] = useState<{ tone: "error" | "success"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const save = async () => {
-    setBusy(true);
-    setStatus(null);
-    const { data, error } = await api.PATCH("/v1/me", { body: form });
-    setBusy(false);
-    if (error || !data) return setStatus({ tone: "error", text: errorMessage(error) });
-    setUser(data);
-    setStatus({ tone: "success", text: "Saved." });
-  };
-
-  const pickAvatar = async (file?: File) => {
-    if (!file) return;
-    try {
-      const url = await uploadImage(file);
-      setForm((f) => ({ ...f, avatarUrl: url }));
-    } catch (e) {
-      setStatus({ tone: "error", text: errorMessage(e) });
-    }
-  };
-
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
       <PageTitle>Settings</PageTitle>
-      <Card className="flex flex-col gap-5 p-6">
-        <div className="flex items-center gap-4">
-          <Avatar src={form.avatarUrl || null} name={form.displayName || user.username} size={72} />
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pickAvatar(e.target.files?.[0])} />
-          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>Change photo</Button>
+      <Card className="flex items-center gap-4 p-5">
+        <Avatar src={user.avatarUrl} name={user.displayName || user.username} size={56} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-heading font-semibold">{user.displayName || user.username}</p>
+          <p className="text-sm text-muted">@{user.username}</p>
         </div>
-        <Field label="DISPLAY NAME"><input className={inputClass} maxLength={60} value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></Field>
-        <Field label="BIO" hint="Up to 300 characters."><textarea className={`${inputClass} py-2`} rows={3} maxLength={300} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></Field>
-        <Field label="INSTAGRAM HANDLE"><input className={inputClass} placeholder="yourhandle" maxLength={31} value={form.instagram} onChange={(e) => setForm({ ...form, instagram: e.target.value })} /></Field>
-        {status && <Alert tone={status.tone}>{status.text}</Alert>}
-        <Button variant="gold" onClick={save} disabled={busy}>{busy ? "Saving…" : "SAVE"}</Button>
+        <Button variant="gold" size="sm" onClick={() => router.push("/profile/edit")}>EDIT PROFILE</Button>
       </Card>
 
       <Card className="flex flex-col gap-3 p-6">

@@ -18,6 +18,37 @@ export type Notification = Schemas["Notification"];
 export type Report = Schemas["Report"];
 export type Ad = Schemas["Ad"];
 export type AdInput = Schemas["AdInput"];
+export type TagCount = Schemas["TagCount"];
+export type Member = Schemas["Member"];
+export type AdminCommunity = Schemas["AdminCommunity"];
+export type Badge = Schemas["Badge"];
+
+/** Profile badges, in the order they're offered. Same list as the API. */
+export const BADGES: Badge[] = [
+  "Tailoring", "Native wear", "Streetwear", "Vintage", "Thrift", "Made-to-order", "Lagos-made",
+  "Sustainable", "Knitwear", "Accessories", "Jewellery", "Footwear", "Beauty", "Hair",
+  "Makeup", "Styling", "Photography", "Modelling", "Fabrics", "Luxury", "Minimalist", "Avant-garde",
+];
+
+/** A brand gradient picked from a name, for covers and banners without a photo. */
+export function coverGradient(seed: string): string {
+  const options = [
+    "linear-gradient(135deg, #0d2745 0%, #1d4370 100%)",
+    "linear-gradient(135deg, #0d2745 0%, #c18b2c 140%)",
+    "linear-gradient(135deg, #8a5f17 0%, #c18b2c 100%)",
+    "linear-gradient(135deg, #1a3a5e 0%, #4a6278 100%)",
+    "linear-gradient(135deg, #6b4a3a 0%, #b86a44 100%)",
+    "linear-gradient(135deg, #3c4d3a 0%, #8fa886 100%)",
+  ];
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return options[h % options.length];
+}
+
+/** "1.2K" style counts. */
+export function compact(n: number): string {
+  return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+}
 
 /** The message from an API error, or a fallback. */
 export function errorMessage(error: unknown, fallback = "Something went wrong. Try again."): string {

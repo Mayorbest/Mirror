@@ -226,6 +226,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/{username}/communities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        /** Public communities this person belongs to. */
+        get: operations["listUserCommunities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{username}/follow": {
         parameters: {
             query?: never;
@@ -279,6 +298,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/communities/recommended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Communities you haven't joined, ones your follows are in first. */
+        get: operations["recommendedCommunities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/communities/{slug}": {
         parameters: {
             query?: never;
@@ -291,6 +327,45 @@ export interface paths {
         get: operations["getCommunity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Owners, moderators and site admins change settings. */
+        patch: operations["updateCommunity"];
+        trace?: never;
+    };
+    "/v1/communities/{slug}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        /** Moderators only. */
+        get: operations["listMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/communities/{slug}/members/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["memberAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -308,6 +383,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Joins a public community, or asks to join a private one. */
         post: operations["joinCommunity"];
         delete: operations["leaveCommunity"];
         options?: never;
@@ -367,7 +443,8 @@ export interface paths {
         delete: operations["deletePost"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** The author, community moderators and site admins can turn comments off. */
+        patch: operations["updatePost"];
         trace?: never;
     };
     "/v1/posts/{id}/like": {
@@ -383,6 +460,79 @@ export interface paths {
         put?: never;
         post: operations["likePost"];
         delete: operations["unlikePost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/posts/{id}/bookmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["bookmarkPost"];
+        delete: operations["unbookmarkPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your saved posts. Only you can see them. */
+        get: operations["listBookmarks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Most used tags in the last 30 days, for suggestions. */
+        get: operations["popularTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tags/{tag}/posts": {
+        parameters: {
+            query?: {
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                tag: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listTagPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -449,7 +599,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Posts from people you follow and communities you joined, with sponsored items. */
+        /** Every post you may see (scope=all), or only people and communities you follow (scope=following), with sponsored items. */
         get: operations["homeFeed"];
         put?: never;
         post?: never;
@@ -595,6 +745,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/communities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every community with its owners. Assign owners with POST /v1/communities/{slug}/members/{username} (make_owner). */
+        get: operations["adminListCommunities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ads": {
         parameters: {
             query?: never;
@@ -703,6 +870,15 @@ export interface components {
             bio?: string | null;
             avatarUrl?: string | null;
             instagram?: string | null;
+            xHandle?: string | null;
+            tiktok?: string | null;
+            bannerUrl?: string | null;
+            pronouns?: string | null;
+            location?: string | null;
+            website?: string | null;
+            currently?: string | null;
+            openForCommissions: boolean;
+            badges: components["schemas"]["Badge"][];
             /** @enum {string} */
             accountType: "teen" | "member";
             /** @enum {string} */
@@ -715,11 +891,23 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @enum {string} */
+        Badge: "Tailoring" | "Native wear" | "Streetwear" | "Vintage" | "Thrift" | "Made-to-order" | "Lagos-made" | "Sustainable" | "Knitwear" | "Accessories" | "Jewellery" | "Footwear" | "Beauty" | "Hair" | "Makeup" | "Styling" | "Photography" | "Modelling" | "Fabrics" | "Luxury" | "Minimalist" | "Avant-garde";
+        /** @description Send only what changes. An empty string clears a field. */
         ProfileUpdate: {
             displayName?: string;
             bio?: string;
             avatarUrl?: string;
+            bannerUrl?: string;
             instagram?: string;
+            xHandle?: string;
+            tiktok?: string;
+            pronouns?: string;
+            location?: string;
+            website?: string;
+            currently?: string;
+            openForCommissions?: boolean;
+            badges?: components["schemas"]["Badge"][];
         };
         ProfileSummary: {
             username: string;
@@ -729,6 +917,16 @@ export interface components {
         Profile: components["schemas"]["ProfileSummary"] & {
             bio?: string | null;
             instagram?: string | null;
+            xHandle?: string | null;
+            tiktok?: string | null;
+            bannerUrl?: string | null;
+            pronouns?: string | null;
+            location?: string | null;
+            website?: string | null;
+            currently?: string | null;
+            openForCommissions: boolean;
+            badges: components["schemas"]["Badge"][];
+            communities: number;
             followers: number;
             following: number;
             posts: number;
@@ -746,6 +944,29 @@ export interface components {
              * @enum {integer}
              */
             minAge: 13 | 18;
+            /**
+             * @default public
+             * @enum {string}
+             */
+            visibility: "public" | "private";
+        };
+        /** @description Send only what changes. An empty string clears a text or image. */
+        CommunityUpdate: {
+            description?: string;
+            rules?: string;
+            iconUrl?: string;
+            coverUrl?: string;
+            /**
+             * @description private needs approval to join and hides posts from non-members.
+             * @enum {string}
+             */
+            visibility?: "public" | "private";
+            /**
+             * @description moderators is announcement mode.
+             * @enum {string}
+             */
+            posting?: "members" | "moderators";
+            allowQuotes?: boolean;
         };
         Community: {
             /** Format: uuid */
@@ -753,16 +974,62 @@ export interface components {
             slug: string;
             name: string;
             description?: string | null;
+            rules?: string | null;
+            iconUrl?: string | null;
+            coverUrl?: string | null;
             /** @enum {integer} */
             minAge: 13 | 18;
+            /** @enum {string} */
+            visibility: "public" | "private";
+            /** @enum {string} */
+            posting: "members" | "moderators";
+            allowQuotes: boolean;
             memberCount: number;
+            /** @enum {string} */
+            membership: "none" | "pending" | "member";
+            /** @enum {string|null} */
+            myRole?: "member" | "moderator" | "owner" | null;
+            /** @enum {string|null} */
+            restriction?: "mute" | "ban" | null;
+            canPost: boolean;
+            canModerate: boolean;
+            /** @description Join requests waiting. Only filled in for moderators. */
+            pendingCount: number;
             isMember: boolean;
             /** Format: date-time */
             createdAt: string;
         };
+        AdminCommunity: components["schemas"]["Community"] & {
+            /** @description Owners' usernames. */
+            owners: string[];
+        };
+        Member: components["schemas"]["ProfileSummary"] & {
+            /** @enum {string} */
+            role: "member" | "moderator" | "owner";
+            /** @enum {string} */
+            status: "active" | "pending" | "removed";
+            /** @enum {string|null} */
+            restriction?: "mute" | "ban" | null;
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        MemberActionInput: {
+            /**
+             * @description Moderators handle requests and members. Only owners (and site admins) change roles or act on moderators.
+             *     Owners can only be changed by site admins.
+             * @enum {string}
+             */
+            action: "approve" | "decline" | "remove" | "mute" | "unmute" | "ban" | "unban" | "make_moderator" | "make_member" | "make_owner";
+        };
         CommunityRef: {
             slug: string;
             name: string;
+            /** @enum {string} */
+            visibility: "public" | "private";
+        };
+        TagCount: {
+            tag: string;
+            count: number;
         };
         PostInput: {
             body?: string;
@@ -770,6 +1037,13 @@ export interface components {
             media?: string[];
             /** @description Community slug. Leave out to post on your profile. */
             community?: string;
+            /** @description Up to 5, like fyb or asoebi. #hashtags in the body are added too. */
+            tags?: string[];
+            /**
+             * Format: uuid
+             * @description The post being quoted. Body can then be empty (a repost).
+             */
+            quoteOf?: string;
         };
         Post: {
             /** Format: uuid */
@@ -778,9 +1052,21 @@ export interface components {
             community?: components["schemas"]["CommunityRef"] | null;
             body: string;
             media: string[];
+            tags: string[];
+            quote?: components["schemas"]["Post"];
+            isQuote: boolean;
+            /** @description This is a quote but the quoted post is gone or hidden from you. */
+            quoteUnavailable: boolean;
             likeCount: number;
             commentCount: number;
+            quoteCount: number;
             likedByMe: boolean;
+            bookmarkedByMe: boolean;
+            commentsLocked: boolean;
+            canQuote: boolean;
+            /** @description You're a moderator of its community or a site admin. */
+            canModerate: boolean;
+            isMine: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -806,6 +1092,7 @@ export interface components {
             author: components["schemas"]["ProfileSummary"];
             body: string;
             deleted: boolean;
+            canDelete: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -823,10 +1110,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "follow" | "like" | "comment" | "reply" | "strike" | "system";
+            kind: "follow" | "like" | "comment" | "reply" | "mention" | "quote" | "join_request" | "join_approved" | "community" | "strike" | "system";
             actor?: components["schemas"]["ProfileSummary"] | null;
             /** Format: uuid */
             postId?: string | null;
+            community?: components["schemas"]["CommunityRef"] | null;
             message: string;
             read: boolean;
             /** Format: date-time */
@@ -835,6 +1123,10 @@ export interface components {
         NotificationList: {
             items: components["schemas"]["Notification"][];
             unread: number;
+            /** @description Unread count per Activity tab. */
+            unreadByFilter: {
+                [key: string]: number;
+            };
         };
         ReportInput: {
             /** @enum {string} */
@@ -1343,6 +1635,8 @@ export interface operations {
             query?: {
                 /** @description nextCursor from the previous page */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description 1 keeps only posts with photos. */
+                media?: "1";
             };
             header?: never;
             path: {
@@ -1359,6 +1653,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PostPage"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listUserCommunities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Communities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Community"][];
                 };
             };
             404: components["responses"]["NotFound"];
@@ -1454,6 +1771,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                /** @description 1 lists only communities you belong to. */
+                mine?: "1";
             };
             header?: never;
             path?: never;
@@ -1499,6 +1818,26 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    recommendedCommunities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Communities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Community"][];
+                };
+            };
+        };
+    };
     getCommunity: {
         parameters: {
             query?: never;
@@ -1522,6 +1861,88 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    updateCommunity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Community"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listMembers: {
+        parameters: {
+            query?: {
+                status?: "active" | "pending" | "restricted";
+                q?: string;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    memberAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberActionInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     joinCommunity: {
         parameters: {
             query?: never;
@@ -1533,12 +1954,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Joined */
-            204: {
+            /** @description The community with your new membership */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Community"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -1563,6 +1986,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
         };
     };
     listCommunityPosts: {
@@ -1663,6 +2087,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    updatePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    commentsLocked?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     likePost: {
         parameters: {
             query?: never;
@@ -1703,6 +2157,122 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    bookmarkPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unbookmarkPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed from saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listBookmarks: {
+        parameters: {
+            query?: {
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    popularTags: {
+        parameters: {
+            query?: {
+                /** @description Only tags starting with this. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tags */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagCount"][];
+                };
+            };
+        };
+    };
+    listTagPosts: {
+        parameters: {
+            query?: {
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                tag: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPage"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     listComments: {
@@ -1814,6 +2384,7 @@ export interface operations {
             query?: {
                 /** @description nextCursor from the previous page */
                 cursor?: components["parameters"]["Cursor"];
+                scope?: "all" | "following";
             };
             header?: never;
             path?: never;
@@ -1858,7 +2429,9 @@ export interface operations {
     };
     listNotifications: {
         parameters: {
-            query?: never;
+            query?: {
+                filter?: "all" | "comments" | "mentions" | "quotes" | "likes" | "follows" | "communities";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2010,6 +2583,27 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    adminListCommunities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Communities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommunity"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     adminListAds: {

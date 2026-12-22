@@ -3,58 +3,123 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api, timeAgo, type Post } from "@/lib/api";
+import { api, compact, errorMessage, timeAgo, type Post } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { Composer } from "./composer";
+import { Icon, icons } from "./icons";
+import { Lightbox } from "./lightbox";
+import { Modal } from "./modal";
+import { QuotedPost } from "./quoted-post";
 import { ReportDialog } from "./report-dialog";
+import { RichText } from "./rich-text";
 import { Avatar, Card } from "./ui";
 
-export function PostCard({ post, onDeleted, linkToPost = true }: { post: Post; onDeleted?: () => void; linkToPost?: boolean }) {
+function PhotoGrid({ media, onOpen }: { media: string[]; onOpen: (i: number) => void }) {
+  if (media.length === 0) return null;
+  const many = media.length > 1;
+  return (
+    <div className={`grid gap-0.5 ${many ? "grid-cols-2" : ""}`}>
+      {media.map((src, i) => (
+        <button key={src} type="button" onClick={() => onOpen(i)} aria-label={`View photo ${i + 1} of ${media.length}`}
+          className={`block overflow-hidden bg-bg ${media.length === 3 && i === 0 ? "row-span-2" : ""}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" loading="lazy" className={`h-full w-full object-cover transition hover:opacity-95 ${many ? "aspect-square" : "max-h-[560px]"}`} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post: Post; onDeleted?: () => void; linkToPost?: boolean }) {
   const { user } = useSession();
   const router = useRouter();
-  const [liked, setLiked] = useState(post.likedByMe);
-  const [likes, setLikes] = useState(post.likeCount);
+  const [post, setPost] = useState(initial);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const mine = user?.username === post.author.username;
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const flash = (text: string) => {
+    setToast(text);
+    setTimeout(() => setToast(null), 2200);
+  };
+  const needUser = () => {
+    if (!user) router.push("/login");
+    return !user;
+  };
 
   const toggleLike = async () => {
-    if (!user) return router.push("/login");
-    const next = !liked;
-    setLiked(next);
-    setLikes((n) => n + (next ? 1 : -1));
+    if (needUser()) return;
+    const next = !post.likedByMe;
+    setPost((p) => ({ ...p, likedByMe: next, likeCount: p.likeCount + (next ? 1 : -1) }));
     const opts = { params: { path: { id: post.id } } };
     const { error } = next ? await api.POST("/v1/posts/{id}/like", opts) : await api.DELETE("/v1/posts/{id}/like", opts);
-    if (error) {
-      setLiked(!next);
-      setLikes((n) => n + (next ? -1 : 1));
+    if (error) setPost((p) => ({ ...p, likedByMe: !next, likeCount: p.likeCount + (next ? -1 : 1) }));
+  };
+
+  const toggleBookmark = async () => {
+    if (needUser()) return;
+    const next = !post.bookmarkedByMe;
+    setPost((p) => ({ ...p, bookmarkedByMe: next }));
+    const opts = { params: { path: { id: post.id } } };
+    const { error } = next ? await api.POST("/v1/posts/{id}/bookmark", opts) : await api.DELETE("/v1/posts/{id}/bookmark", opts);
+    if (error) setPost((p) => ({ ...p, bookmarkedByMe: !next }));
+    else flash(next ? "Saved to your profile" : "Removed from saved");
+  };
+
+  const share = async () => {
+    const url = `${window.location.origin}/p/${post.id}`;
+    try {
+      if (navigator.share) await navigator.share({ url, title: "Post on Mirror" });
+      else {
+        await navigator.clipboard.writeText(url);
+        flash("Link copied");
+      }
+    } catch {
+      // share sheet closed
     }
+  };
+
+  const setLocked = async (locked: boolean) => {
+    setMenuOpen(false);
+    const { data, error } = await api.PATCH("/v1/posts/{id}", { params: { path: { id: post.id } }, body: { commentsLocked: locked } });
+    if (error || !data) return alert(errorMessage(error));
+    setPost(data);
+    flash(locked ? "Comments turned off" : "Comments turned on");
   };
 
   const remove = async () => {
     setMenuOpen(false);
-    if (!confirm("Delete this post?")) return;
+    const question = post.isMine ? "Delete this post?" : "Remove this post from the community? The author will be told.";
+    if (!confirm(question)) return;
     const { error } = await api.DELETE("/v1/posts/{id}", { params: { path: { id: post.id } } });
-    if (!error) onDeleted?.();
+    if (error) return alert(errorMessage(error));
+    onDeleted?.();
   };
 
   const name = post.author.displayName || post.author.username;
+  const canLock = post.isMine || post.canModerate;
+  const plainRepost = post.isQuote && !post.body && post.media.length === 0;
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="relative overflow-hidden">
+      {plainRepost && (
+        <p className="flex items-center gap-2 px-4 pt-3 text-xs font-semibold text-muted">
+          <Icon d={icons.quote} size={14} /> {post.isMine ? "You" : name} reposted
+        </p>
+      )}
       <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-        <Link href={`/u/${post.author.username}`}>
-          <Avatar src={post.author.avatarUrl} name={name} />
-        </Link>
+        <Link href={`/u/${post.author.username}`}><Avatar src={post.author.avatarUrl} name={name} /></Link>
         <div className="min-w-0 flex-1">
-          <Link href={`/u/${post.author.username}`} className="block truncate font-heading font-semibold hover:underline">
-            {name}
-          </Link>
+          <Link href={`/u/${post.author.username}`} className="block truncate font-heading font-semibold hover:underline">{name}</Link>
           <p className="truncate text-xs text-muted">
             @{post.author.username}
             {post.community && (
               <>
                 {" · in "}
                 <Link href={`/c/${post.community.slug}`} className="hover:underline">{post.community.name}</Link>
+                {post.community.visibility === "private" && <Icon d={icons.lock} size={11} className="ml-1 inline align-[-1px]" />}
               </>
             )}
             {" · "}
@@ -66,46 +131,84 @@ export function PostCard({ post, onDeleted, linkToPost = true }: { post: Post; o
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
           </button>
           {menuOpen && (
-            <div role="menu" className="absolute right-0 z-10 mt-1 w-48 rounded-[10px] border border-stroke bg-field p-1 shadow-lg">
-              {mine || user?.role === "admin" ? (
-                <button role="menuitem" onClick={remove} className="block min-h-10 w-full rounded-md px-3 text-left text-sm text-error hover:bg-bg">Delete post</button>
-              ) : null}
-              {!mine && (
-                <button role="menuitem" onClick={() => { setMenuOpen(false); if (!user) return router.push("/login"); setReporting(true); }} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">
-                  Report post
+            <div role="menu" className="absolute right-0 z-10 mt-1 w-56 rounded-[10px] border border-stroke bg-field p-1 shadow-lg">
+              <button role="menuitem" onClick={() => { setMenuOpen(false); share(); }} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">Share link</button>
+              {canLock && (
+                <button role="menuitem" onClick={() => setLocked(!post.commentsLocked)} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">
+                  {post.commentsLocked ? "Turn comments on" : "Turn comments off"}
                 </button>
+              )}
+              {(post.isMine || post.canModerate) && (
+                <button role="menuitem" onClick={remove} className="block min-h-10 w-full rounded-md px-3 text-left text-sm text-error hover:bg-bg">
+                  {post.isMine ? "Delete post" : "Remove post"}
+                </button>
+              )}
+              {!post.isMine && (
+                <button role="menuitem" onClick={() => { setMenuOpen(false); if (needUser()) return; setReporting(true); }} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">Report post</button>
               )}
             </div>
           )}
         </div>
       </div>
 
-      {post.media.length > 0 && (
-        <div className={`grid gap-0.5 ${post.media.length > 1 ? "grid-cols-2" : ""}`}>
-          {post.media.map((src) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={src} src={src} alt="" loading="lazy" className={`w-full bg-bg object-cover ${post.media.length > 1 ? "aspect-square" : "max-h-[560px]"}`} />
+      <PhotoGrid media={post.media} onOpen={setViewing} />
+      {post.body && (
+        <p className="px-4 pt-3 text-[15px] leading-6">
+          {linkToPost ? (
+            <span role="link" tabIndex={0} className="cursor-pointer" onClick={() => router.push(`/p/${post.id}`)} onKeyDown={(e) => e.key === "Enter" && router.push(`/p/${post.id}`)}>
+              <RichText text={post.body} />
+            </span>
+          ) : (
+            <RichText text={post.body} />
+          )}
+        </p>
+      )}
+      {post.quote && <div className="px-4 pt-3"><QuotedPost post={post.quote} link /></div>}
+      {post.quoteUnavailable && (
+        <div className="mx-4 mt-3 rounded-[12px] border border-dashed border-stroke px-3 py-3 text-sm text-muted">The original post is no longer available.</div>
+      )}
+      {post.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+          {post.tags.map((t) => (
+            <Link key={t} href={`/t/${t}`} className="rounded-full bg-gold-tint px-2.5 py-1 text-xs font-semibold text-gold-text hover:brightness-95">#{t}</Link>
           ))}
         </div>
       )}
-      {post.body && (
-        <p className="px-4 pt-3 text-[15px] leading-6 whitespace-pre-line">
-          {linkToPost ? <Link href={`/p/${post.id}`}>{post.body}</Link> : post.body}
-        </p>
-      )}
 
-      <div className="flex items-center gap-1 px-2 py-2 text-sm text-muted">
-        <button onClick={toggleLike} aria-pressed={liked} className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg ${liked ? "text-gold-text" : ""}`}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" /></svg>
-          {likes}
-          <span className="sr-only">likes</span>
+      <div className="flex items-center gap-0.5 px-2 py-2 text-sm text-muted">
+        <button onClick={toggleLike} aria-pressed={post.likedByMe} className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg ${post.likedByMe ? "text-gold-text" : ""}`}>
+          <Icon d={icons.heart} size={18} filled={post.likedByMe} />{compact(post.likeCount)}<span className="sr-only">likes</span>
         </button>
-        <Link href={`/p/${post.id}`} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-          {post.commentCount}
-          <span className="sr-only">comments</span>
+        <Link href={`/p/${post.id}`} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg" title={post.commentsLocked ? "Comments are off" : "Comments"}>
+          <Icon d={post.commentsLocked ? icons.lock : icons.comment} size={18} />{compact(post.commentCount)}<span className="sr-only">comments</span>
         </Link>
+        {post.canQuote || !user ? (
+          <button onClick={() => { if (needUser()) return; setQuoting(true); }} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg" aria-label="Quote or repost">
+            <Icon d={icons.quote} size={18} />{post.quoteCount > 0 && compact(post.quoteCount)}
+          </button>
+        ) : null}
+        <div className="ml-auto flex">
+          <button onClick={toggleBookmark} aria-pressed={post.bookmarkedByMe} aria-label={post.bookmarkedByMe ? "Remove from saved" : "Save post"}
+            className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-bg ${post.bookmarkedByMe ? "text-gold-text" : ""}`}>
+            <Icon d={icons.bookmark} size={18} filled={post.bookmarkedByMe} />
+          </button>
+          <button onClick={share} aria-label="Share" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-bg">
+            <Icon d={icons.share} size={18} />
+          </button>
+        </div>
       </div>
+
+      {toast && (
+        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center">
+          <span className="rounded-full bg-navy px-4 py-2 text-xs font-semibold text-white shadow-lg">{toast}</span>
+        </div>
+      )}
+      {viewing !== null && <Lightbox images={post.media} start={viewing} onClose={() => setViewing(null)} />}
+      {quoting && (
+        <Modal title="Quote post" onClose={() => setQuoting(false)}>
+          <Composer quote={post} onPosted={(p) => { setQuoting(false); setPost((x) => ({ ...x, quoteCount: x.quoteCount + 1 })); router.push(`/p/${p.id}`); }} />
+        </Modal>
+      )}
       <ReportDialog target={reporting ? { type: "post", id: post.id, label: "post" } : null} onClose={() => setReporting(false)} />
     </Card>
   );

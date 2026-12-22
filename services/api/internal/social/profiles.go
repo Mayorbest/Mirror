@@ -12,15 +12,25 @@ import (
 
 type Profile struct {
 	ProfileSummary
-	Bio         *string   `json:"bio"`
-	Instagram   *string   `json:"instagram"`
-	Followers   int       `json:"followers"`
-	Following   int       `json:"following"`
-	Posts       int       `json:"posts"`
-	IsFollowing bool      `json:"isFollowing"`
-	IsBlocked   bool      `json:"isBlocked"`
-	IsMe        bool      `json:"isMe"`
-	CreatedAt   time.Time `json:"createdAt"`
+	Bio                *string   `json:"bio"`
+	Instagram          *string   `json:"instagram"`
+	XHandle            *string   `json:"xHandle"`
+	TikTok             *string   `json:"tiktok"`
+	BannerURL          *string   `json:"bannerUrl"`
+	Pronouns           *string   `json:"pronouns"`
+	Location           *string   `json:"location"`
+	Website            *string   `json:"website"`
+	Currently          *string   `json:"currently"`
+	OpenForCommissions bool      `json:"openForCommissions"`
+	Badges             []string  `json:"badges"`
+	Communities        int       `json:"communities"`
+	Followers          int       `json:"followers"`
+	Following          int       `json:"following"`
+	Posts              int       `json:"posts"`
+	IsFollowing        bool      `json:"isFollowing"`
+	IsBlocked          bool      `json:"isBlocked"`
+	IsMe               bool      `json:"isMe"`
+	CreatedAt          time.Time `json:"createdAt"`
 }
 
 func username(r *http.Request) string { return strings.ToLower(r.PathValue("username")) }
@@ -33,31 +43,66 @@ func (h *Handler) getProfile(w http.ResponseWriter, r *http.Request) {
 	var blockedMe bool
 	err := h.DB.QueryRow(ctx, `
 		SELECT u.id::text, pr.username::text, pr.display_name, pr.avatar_url, pr.bio, pr.instagram, u.created_at,
+		       pr.x_handle, pr.tiktok, pr.banner_url, pr.pronouns, pr.location, pr.website, pr.currently,
+		       pr.open_for_commissions, pr.badges,
+		       (SELECT count(*) FROM memberships m JOIN communities c ON c.id = m.community_id
+		         WHERE m.user_id = u.id AND m.status = 'active' AND c.visibility = 'public' AND c.min_age <= $3)::int,
 		       (SELECT count(*) FROM follows WHERE followee_id = u.id)::int,
 		       (SELECT count(*) FROM follows WHERE follower_id = u.id)::int,
-		       (SELECT count(*) FROM posts WHERE author_id = u.id AND deleted_at IS NULL)::int,
+		       (SELECT count(*) FROM posts p LEFT JOIN communities c ON c.id = p.community_id
+		         WHERE p.author_id = u.id AND p.deleted_at IS NULL AND (c.id IS NULL OR c.visibility = 'public'))::int,
 		       EXISTS (SELECT 1 FROM follows WHERE follower_id = $2::uuid AND followee_id = u.id),
 		       EXISTS (SELECT 1 FROM blocks  WHERE blocker_id  = $2::uuid AND blocked_id  = u.id),
 		       EXISTS (SELECT 1 FROM blocks  WHERE blocker_id  = u.id     AND blocked_id  = $2::uuid)
 		FROM users u JOIN profiles pr ON pr.user_id = u.id
-		WHERE pr.username = $1 AND u.status = 'active'`, username(r), auth.ID(v),
+		WHERE pr.username = $1 AND u.status = 'active'`, username(r), auth.ID(v), auth.AgeCap(v),
 	).Scan(&id, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Bio, &p.Instagram, &p.CreatedAt,
+		&p.XHandle, &p.TikTok, &p.BannerURL, &p.Pronouns, &p.Location, &p.Website, &p.Currently,
+		&p.OpenForCommissions, &p.Badges, &p.Communities,
 		&p.Followers, &p.Following, &p.Posts, &p.IsFollowing, &p.IsBlocked, &blockedMe)
 	if err != nil || blockedMe {
 		notFound(w, "Profile")
 		return
 	}
 	p.IsMe = v != nil && v.ID == id
+	if p.Badges == nil {
+		p.Badges = []string{}
+	}
 	httpx.JSON(w, http.StatusOK, p)
 }
 
+// userPosts: ?media=1 keeps only posts with photos (the profile's Media tab).
 func (h *Handler) userPosts(w http.ResponseWriter, r *http.Request) {
 	id, err := h.userID(r.Context(), username(r))
 	if err != nil {
 		notFound(w, "Profile")
 		return
 	}
-	h.writePage(w, r, "AND p.author_id = $5::uuid", id)
+	extra := "AND p.author_id = $5::uuid"
+	if r.URL.Query().Get("media") == "1" {
+		extra += " AND cardinality(p.media) > 0"
+	}
+	h.writePage(w, r, extra, id)
+}
+
+// userCommunities lists the public communities someone belongs to.
+func (h *Handler) userCommunities(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := auth.ViewerFrom(ctx)
+	id, err := h.userID(ctx, username(r))
+	if err != nil || (v != nil && h.blockedEitherWay(ctx, v.ID, id)) {
+		notFound(w, "Profile")
+		return
+	}
+	list, err := h.queryCommunities(ctx, v, `
+		  AND c.visibility = 'public'
+		  AND EXISTS (SELECT 1 FROM memberships um WHERE um.community_id = c.id AND um.user_id = $3::uuid AND um.status = 'active')
+		ORDER BY c.member_count DESC, c.name LIMIT 100`, id)
+	if err != nil {
+		internalError(w)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, list)
 }
 
 // target resolves {username} for follow/block, refusing yourself.

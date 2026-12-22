@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -504,14 +505,59 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, u)
 }
 
-var instagramRe = regexp.MustCompile(`^[A-Za-z0-9_.]{1,30}$`)
+var (
+	instagramRe = regexp.MustCompile(`^[A-Za-z0-9_.]{1,30}$`)
+	xHandleRe   = regexp.MustCompile(`^[A-Za-z0-9_]{1,15}$`)
+	tiktokRe    = regexp.MustCompile(`^[A-Za-z0-9_.]{2,24}$`)
+)
+
+// Badges people can pick for their profile (up to five). Keep in step with the
+// web app's list and the API spec.
+var Badges = []string{
+	"Tailoring", "Native wear", "Streetwear", "Vintage", "Thrift", "Made-to-order", "Lagos-made",
+	"Sustainable", "Knitwear", "Accessories", "Jewellery", "Footwear", "Beauty", "Hair",
+	"Makeup", "Styling", "Photography", "Modelling", "Fabrics", "Luxury", "Minimalist", "Avant-garde",
+}
+
+func validBadge(b string) bool {
+	for _, x := range Badges {
+		if x == b {
+			return true
+		}
+	}
+	return false
+}
+
+// cleanWebsite accepts "mirror.ng" or "https://mirror.ng/page" and returns an https or http link.
+func cleanWebsite(s string) (string, bool) {
+	if s == "" {
+		return "", true
+	}
+	if !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "https://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || !strings.Contains(u.Host, ".") || len(s) > 200 || strings.ContainsAny(s, " <>\"") {
+		return "", false
+	}
+	return u.String(), true
+}
 
 func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		DisplayName *string `json:"displayName"`
-		Bio         *string `json:"bio"`
-		AvatarURL   *string `json:"avatarUrl"`
-		Instagram   *string `json:"instagram"`
+		DisplayName        *string   `json:"displayName"`
+		Bio                *string   `json:"bio"`
+		AvatarURL          *string   `json:"avatarUrl"`
+		BannerURL          *string   `json:"bannerUrl"`
+		Instagram          *string   `json:"instagram"`
+		XHandle            *string   `json:"xHandle"`
+		TikTok             *string   `json:"tiktok"`
+		Pronouns           *string   `json:"pronouns"`
+		Location           *string   `json:"location"`
+		Website            *string   `json:"website"`
+		Currently          *string   `json:"currently"`
+		OpenForCommissions *bool     `json:"openForCommissions"`
+		Badges             *[]string `json:"badges"`
 	}
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
@@ -522,32 +568,98 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 		}
 		return strings.TrimSpace(*p)
 	}
-	name, bio, avatar, ig := trim(req.DisplayName), trim(req.Bio), trim(req.AvatarURL), strings.TrimPrefix(trim(req.Instagram), "@")
+	handle := func(p *string) string { return strings.TrimPrefix(trim(p), "@") }
+	name, bio, avatar, banner := trim(req.DisplayName), trim(req.Bio), trim(req.AvatarURL), trim(req.BannerURL)
+	ig, x, tt := handle(req.Instagram), handle(req.XHandle), handle(req.TikTok)
+	pronouns, location, currently := trim(req.Pronouns), trim(req.Location), trim(req.Currently)
+	website, websiteOK := cleanWebsite(trim(req.Website))
+	bad := func(code, msg string) { httpx.Error(w, http.StatusBadRequest, code, msg) }
+	allowedImage := func(u string) bool {
+		if u == "" || media.Allowed(h.Cfg.MediaPrefixes(), u) {
+			return true
+		}
+		slog.Warn("image link not from our storage", "url", u, "allowed", h.Cfg.MediaPrefixes())
+		return false
+	}
 	switch {
 	case len([]rune(name)) > 60:
-		httpx.Error(w, http.StatusBadRequest, "bad_display_name", "Display names are up to 60 characters.")
+		bad("bad_display_name", "Display names are up to 60 characters.")
 		return
 	case len([]rune(bio)) > 300:
-		httpx.Error(w, http.StatusBadRequest, "bad_bio", "Bios are up to 300 characters.")
+		bad("bad_bio", "Bios are up to 300 characters.")
 		return
-	case avatar != "" && !media.Allowed(h.Cfg.MediaPrefixes(), avatar):
-		slog.Warn("image link not from our storage", "url", avatar, "allowed", h.Cfg.MediaPrefixes())
-		httpx.Error(w, http.StatusBadRequest, "bad_avatar", "Upload your photo first, then use the link it gives you.")
+	case !allowedImage(avatar):
+		bad("bad_avatar", "Upload your photo first, then use the link it gives you.")
+		return
+	case !allowedImage(banner):
+		bad("bad_banner", "Upload your banner first, then use the link it gives you.")
 		return
 	case ig != "" && !instagramRe.MatchString(ig):
-		httpx.Error(w, http.StatusBadRequest, "bad_instagram", "Enter just your Instagram handle.")
+		bad("bad_instagram", "Enter just your Instagram handle.")
 		return
+	case x != "" && !xHandleRe.MatchString(x):
+		bad("bad_x", "Enter just your X handle (letters, numbers and _ only).")
+		return
+	case tt != "" && !tiktokRe.MatchString(tt):
+		bad("bad_tiktok", "Enter just your TikTok handle.")
+		return
+	case len([]rune(pronouns)) > 30:
+		bad("bad_pronouns", "Pronouns are up to 30 characters.")
+		return
+	case len([]rune(location)) > 60:
+		bad("bad_location", "Locations are up to 60 characters.")
+		return
+	case len([]rune(currently)) > 120:
+		bad("bad_currently", "Keep \"Currently\" to 120 characters.")
+		return
+	case !websiteOK:
+		bad("bad_website", "Enter a website address, like mirror.ng.")
+		return
+	}
+	var badges []string
+	if req.Badges != nil {
+		seen := map[string]bool{}
+		for _, b := range *req.Badges {
+			if !validBadge(b) {
+				bad("bad_badge", "Pick badges from the list.")
+				return
+			}
+			if !seen[b] {
+				seen[b] = true
+				badges = append(badges, b)
+			}
+		}
+		if len(badges) > 5 {
+			bad("too_many_badges", "Pick up to 5 badges.")
+			return
+		}
+		if badges == nil {
+			badges = []string{}
+		}
 	}
 	id := ViewerFrom(r.Context()).ID
 	_, err := h.DB.Exec(r.Context(), `
 		UPDATE profiles SET
-		  display_name = CASE WHEN $2 THEN NULLIF($3, '') ELSE display_name END,
-		  bio          = CASE WHEN $4 THEN NULLIF($5, '') ELSE bio END,
-		  avatar_url   = CASE WHEN $6 THEN NULLIF($7, '') ELSE avatar_url END,
-		  instagram    = CASE WHEN $8 THEN NULLIF($9, '') ELSE instagram END
+		  display_name = CASE WHEN $2  THEN NULLIF($3, '')  ELSE display_name END,
+		  bio          = CASE WHEN $4  THEN NULLIF($5, '')  ELSE bio END,
+		  avatar_url   = CASE WHEN $6  THEN NULLIF($7, '')  ELSE avatar_url END,
+		  instagram    = CASE WHEN $8  THEN NULLIF($9, '')  ELSE instagram END,
+		  banner_url   = CASE WHEN $10 THEN NULLIF($11, '') ELSE banner_url END,
+		  x_handle     = CASE WHEN $12 THEN NULLIF($13, '') ELSE x_handle END,
+		  tiktok       = CASE WHEN $14 THEN NULLIF($15, '') ELSE tiktok END,
+		  pronouns     = CASE WHEN $16 THEN NULLIF($17, '') ELSE pronouns END,
+		  location     = CASE WHEN $18 THEN NULLIF($19, '') ELSE location END,
+		  website      = CASE WHEN $20 THEN NULLIF($21, '') ELSE website END,
+		  currently    = CASE WHEN $22 THEN NULLIF($23, '') ELSE currently END,
+		  open_for_commissions = COALESCE($24, open_for_commissions),
+		  badges       = COALESCE($25, badges)
 		WHERE user_id = $1::uuid`,
-		id, req.DisplayName != nil, name, req.Bio != nil, bio, req.AvatarURL != nil, avatar, req.Instagram != nil, ig)
+		id, req.DisplayName != nil, name, req.Bio != nil, bio, req.AvatarURL != nil, avatar, req.Instagram != nil, ig,
+		req.BannerURL != nil, banner, req.XHandle != nil, x, req.TikTok != nil, tt,
+		req.Pronouns != nil, pronouns, req.Location != nil, location, req.Website != nil, website,
+		req.Currently != nil, currently, req.OpenForCommissions, badges)
 	if err != nil {
+		slog.Error("update profile", "err", err)
 		httpx.Error(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 		return
 	}

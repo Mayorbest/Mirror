@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Icon, icons } from "@/components/icons";
 import { PostCard } from "@/components/post-card";
 import { ReportDialog } from "@/components/report-dialog";
 import { Alert, Avatar, Button, Card, EmptyState, Spinner } from "@/components/ui";
@@ -49,7 +50,8 @@ export default function PostPage() {
   };
 
   if (post === undefined) return <Spinner />;
-  if (post === null) return <EmptyState title="Post not found">It may have been removed.</EmptyState>;
+  if (post === null) return <EmptyState title="Post not found">It may have been removed, or it&apos;s in a private community.</EmptyState>;
+  const canComment = !post.commentsLocked || post.canModerate;
 
   const renderThread = (parent: string, depth: number): React.ReactNode =>
     (children.get(parent) ?? []).map((c) => (
@@ -69,11 +71,11 @@ export default function PostPage() {
             </p>
             {!c.deleted && (
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                {user && depth < MAX_DEPTH - 1 && <ReplyBox postId={id} parentId={c.id} onDone={loadComments} />}
+                {user && depth < MAX_DEPTH - 1 && canComment && <ReplyBox postId={id} parentId={c.id} onDone={loadComments} />}
                 {user && c.author.username !== user.username && (
                   <button onClick={() => setReporting(c.id)} className="hover:text-ink">Report</button>
                 )}
-                {user && (c.author.username === user.username || user.role === "admin") && (
+                {c.canDelete && (
                   <button onClick={() => remove(c.id)} className="hover:text-error">Delete</button>
                 )}
               </div>
@@ -89,10 +91,15 @@ export default function PostPage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <button onClick={() => router.back()} className="self-start text-sm text-gold-text hover:underline">← Back</button>
-      <PostCard post={post} linkToPost={false} onDeleted={() => router.push("/home")} />
+      <PostCard key={post.id} post={post} linkToPost={false} onDeleted={() => router.push("/home")} />
       <Card className="flex flex-col gap-5 p-5">
+        {post.commentsLocked && (
+          <p className="flex items-center gap-2 rounded-[10px] bg-bg px-3 py-2.5 text-sm text-muted">
+            <Icon d={icons.lock} size={16} /> Comments are turned off for this post{post.canModerate ? ". As an admin, you can still reply." : "."}
+          </p>
+        )}
         {user ? (
-          <CommentBox postId={id} onDone={loadComments} />
+          canComment && <CommentBox postId={id} onDone={loadComments} />
         ) : (
           <p className="text-sm text-muted"><Link href="/login" className="text-gold-text underline">Sign in</Link> to comment.</p>
         )}

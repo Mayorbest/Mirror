@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -162,8 +162,20 @@ paths:
     get:
       tags: [users]
       operationId: listUserPosts
+      parameters:
+        - { name: media, in: query, schema: { type: string, enum: ["1"] }, description: "1 keeps only posts with photos." }
       responses:
         "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/users/{username}/communities:
+    parameters: [{ $ref: "#/components/parameters/Username" }]
+    get:
+      tags: [users]
+      operationId: listUserCommunities
+      summary: Public communities this person belongs to.
+      responses:
+        "200": { description: Communities, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Community" } } } } }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/users/{username}/follow:
@@ -206,6 +218,7 @@ paths:
       summary: Teens never see 18+ communities.
       parameters:
         - { name: q, in: query, schema: { type: string } }
+        - { name: mine, in: query, schema: { type: string, enum: ["1"] }, description: "1 lists only communities you belong to." }
       responses:
         "200": { description: Communities, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Community" } } } } }
     post:
@@ -218,6 +231,14 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /v1/communities/recommended:
+    get:
+      tags: [communities]
+      operationId: recommendedCommunities
+      summary: Communities you haven't joined, ones your follows are in first.
+      responses:
+        "200": { description: Communities, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Community" } } } } }
+
   /v1/communities/{slug}:
     parameters: [{ $ref: "#/components/parameters/Slug" }]
     get:
@@ -226,14 +247,49 @@ paths:
       responses:
         "200": { description: Community, content: { application/json: { schema: { $ref: "#/components/schemas/Community" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [communities]
+      operationId: updateCommunity
+      summary: Owners, moderators and site admins change settings.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CommunityUpdate" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Community" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/communities/{slug}/members:
+    parameters: [{ $ref: "#/components/parameters/Slug" }]
+    get:
+      tags: [communities]
+      operationId: listMembers
+      summary: Moderators only.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [active, pending, restricted] } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Members, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Member" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/communities/{slug}/members/{username}:
+    parameters: [{ $ref: "#/components/parameters/Slug" }, { $ref: "#/components/parameters/Username" }]
+    post:
+      tags: [communities]
+      operationId: memberAction
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MemberActionInput" } } } }
+      responses:
+        "204": { description: Done }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/communities/{slug}/membership:
     parameters: [{ $ref: "#/components/parameters/Slug" }]
     post:
       tags: [communities]
       operationId: joinCommunity
+      summary: Joins a public community, or asks to join a private one.
       responses:
-        "204": { description: Joined }
+        "200": { description: The community with your new membership, content: { application/json: { schema: { $ref: "#/components/schemas/Community" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
@@ -241,6 +297,7 @@ paths:
       operationId: leaveCommunity
       responses:
         "204": { description: Left }
+        "409": { $ref: "#/components/responses/Conflict" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /v1/communities/{slug}/posts:
@@ -272,6 +329,15 @@ paths:
       responses:
         "200": { description: Post, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [posts]
+      operationId: updatePost
+      summary: The author, community moderators and site admins can turn comments off.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { commentsLocked: { type: boolean } } } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [posts]
       operationId: deletePost
@@ -294,6 +360,53 @@ paths:
       responses:
         "204": { description: Unliked }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/posts/{id}/bookmark:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [posts]
+      operationId: bookmarkPost
+      responses:
+        "204": { description: Saved }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [posts]
+      operationId: unbookmarkPost
+      responses:
+        "204": { description: Removed from saved }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/me/bookmarks:
+    get:
+      tags: [posts]
+      operationId: listBookmarks
+      summary: Your saved posts. Only you can see them.
+      parameters: [{ $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/tags:
+    get:
+      tags: [posts]
+      operationId: popularTags
+      summary: Most used tags in the last 30 days, for suggestions.
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: Only tags starting with this. }
+      responses:
+        "200": { description: Tags, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/TagCount" } } } } }
+
+  /v1/tags/{tag}/posts:
+    parameters:
+      - { name: tag, in: path, required: true, schema: { type: string } }
+      - { $ref: "#/components/parameters/Cursor" }
+    get:
+      tags: [posts]
+      operationId: listTagPosts
+      responses:
+        "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/posts/{id}/comments:
     parameters: [{ $ref: "#/components/parameters/Id" }]
@@ -343,8 +456,10 @@ paths:
     get:
       tags: [feed]
       operationId: homeFeed
-      summary: Posts from people you follow and communities you joined, with sponsored items.
-      parameters: [{ $ref: "#/components/parameters/Cursor" }]
+      summary: Every post you may see (scope=all), or only people and communities you follow (scope=following), with sponsored items.
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: scope, in: query, schema: { type: string, enum: [all, following] } }
       responses:
         "200": { description: Feed, content: { application/json: { schema: { $ref: "#/components/schemas/FeedPage" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -363,6 +478,8 @@ paths:
     get:
       tags: [notifications]
       operationId: listNotifications
+      parameters:
+        - { name: filter, in: query, schema: { type: string, enum: [all, comments, mentions, quotes, likes, follows, communities] } }
       responses:
         "200": { description: Latest 50, content: { application/json: { schema: { $ref: "#/components/schemas/NotificationList" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -426,6 +543,15 @@ paths:
         "200": { description: Resolved, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/admin/communities:
+    get:
+      tags: [admin]
+      operationId: adminListCommunities
+      summary: Every community with its owners. Assign owners with POST /v1/communities/{slug}/members/{username} (make_owner).
+      responses:
+        "200": { description: Communities, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AdminCommunity" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /v1/admin/ads:
     get:
@@ -538,7 +664,7 @@ components:
     User:
       type: object
       description: The signed-in user's own account.
-      required: [id, username, accountType, status, role, isAdult, strikeCount, createdAt]
+      required: [id, username, accountType, status, role, isAdult, strikeCount, createdAt, openForCommissions, badges]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email, nullable: true }
@@ -547,6 +673,15 @@ components:
         bio: { type: string, nullable: true }
         avatarUrl: { type: string, nullable: true }
         instagram: { type: string, nullable: true }
+        xHandle: { type: string, nullable: true }
+        tiktok: { type: string, nullable: true }
+        bannerUrl: { type: string, nullable: true }
+        pronouns: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+        currently: { type: string, nullable: true }
+        openForCommissions: { type: boolean }
+        badges: { type: array, items: { $ref: "#/components/schemas/Badge" } }
         accountType: { type: string, enum: [teen, member] }
         status: { type: string, enum: [pending_guardian, active, suspended, banned] }
         role: { type: string, enum: [user, admin] }
@@ -554,13 +689,27 @@ components:
         strikeCount: { type: integer, description: Active strikes in the last 12 months. Banned at 5. }
         createdAt: { type: string, format: date-time }
 
+    Badge:
+      type: string
+      enum: [Tailoring, "Native wear", Streetwear, Vintage, Thrift, Made-to-order, Lagos-made, Sustainable, Knitwear, Accessories, Jewellery, Footwear, Beauty, Hair, Makeup, Styling, Photography, Modelling, Fabrics, Luxury, Minimalist, Avant-garde]
+
     ProfileUpdate:
       type: object
+      description: Send only what changes. An empty string clears a field.
       properties:
         displayName: { type: string, maxLength: 60 }
         bio: { type: string, maxLength: 300 }
         avatarUrl: { type: string }
+        bannerUrl: { type: string }
         instagram: { type: string, maxLength: 30 }
+        xHandle: { type: string, maxLength: 15 }
+        tiktok: { type: string, maxLength: 24 }
+        pronouns: { type: string, maxLength: 30 }
+        location: { type: string, maxLength: 60 }
+        website: { type: string, maxLength: 200 }
+        currently: { type: string, maxLength: 120 }
+        openForCommissions: { type: boolean }
+        badges: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/Badge" } }
 
     ProfileSummary:
       type: object
@@ -574,10 +723,20 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProfileSummary"
         - type: object
-          required: [followers, following, posts, isFollowing, isBlocked, isMe, createdAt]
+          required: [followers, following, posts, communities, isFollowing, isBlocked, isMe, createdAt, openForCommissions, badges]
           properties:
             bio: { type: string, nullable: true }
             instagram: { type: string, nullable: true }
+            xHandle: { type: string, nullable: true }
+            tiktok: { type: string, nullable: true }
+            bannerUrl: { type: string, nullable: true }
+            pronouns: { type: string, nullable: true }
+            location: { type: string, nullable: true }
+            website: { type: string, nullable: true }
+            currently: { type: string, nullable: true }
+            openForCommissions: { type: boolean }
+            badges: { type: array, items: { $ref: "#/components/schemas/Badge" } }
+            communities: { type: integer }
             followers: { type: integer }
             following: { type: integer }
             posts: { type: integer }
@@ -593,26 +752,89 @@ components:
         name: { type: string, minLength: 3, maxLength: 50 }
         description: { type: string, maxLength: 500 }
         minAge: { type: integer, enum: [13, 18], description: 18 hides the community from teen accounts. }
+        visibility: { type: string, enum: [public, private], default: public }
+
+    CommunityUpdate:
+      type: object
+      description: Send only what changes. An empty string clears a text or image.
+      properties:
+        description: { type: string, maxLength: 500 }
+        rules: { type: string, maxLength: 2000 }
+        iconUrl: { type: string }
+        coverUrl: { type: string }
+        visibility: { type: string, enum: [public, private], description: private needs approval to join and hides posts from non-members. }
+        posting: { type: string, enum: [members, moderators], description: moderators is announcement mode. }
+        allowQuotes: { type: boolean }
 
     Community:
       type: object
-      required: [id, slug, name, minAge, memberCount, isMember, createdAt]
+      required: [id, slug, name, minAge, visibility, posting, allowQuotes, memberCount, membership, canPost, canModerate, pendingCount, isMember, createdAt]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
         name: { type: string }
         description: { type: string, nullable: true }
+        rules: { type: string, nullable: true }
+        iconUrl: { type: string, nullable: true }
+        coverUrl: { type: string, nullable: true }
         minAge: { type: integer, enum: [13, 18] }
+        visibility: { type: string, enum: [public, private] }
+        posting: { type: string, enum: [members, moderators] }
+        allowQuotes: { type: boolean }
         memberCount: { type: integer }
+        membership: { type: string, enum: [none, pending, member] }
+        myRole: { type: string, enum: [member, moderator, owner], nullable: true }
+        restriction: { type: string, enum: [mute, ban], nullable: true }
+        canPost: { type: boolean }
+        canModerate: { type: boolean }
+        pendingCount: { type: integer, description: Join requests waiting. Only filled in for moderators. }
         isMember: { type: boolean }
         createdAt: { type: string, format: date-time }
 
+    AdminCommunity:
+      allOf:
+        - $ref: "#/components/schemas/Community"
+        - type: object
+          required: [owners]
+          properties:
+            owners: { type: array, items: { type: string }, description: Owners' usernames. }
+
+    Member:
+      allOf:
+        - $ref: "#/components/schemas/ProfileSummary"
+        - type: object
+          required: [role, status, joinedAt]
+          properties:
+            role: { type: string, enum: [member, moderator, owner] }
+            status: { type: string, enum: [active, pending, removed] }
+            restriction: { type: string, enum: [mute, ban], nullable: true }
+            joinedAt: { type: string, format: date-time }
+
+    MemberActionInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [approve, decline, remove, mute, unmute, ban, unban, make_moderator, make_member, make_owner]
+          description: |
+            Moderators handle requests and members. Only owners (and site admins) change roles or act on moderators.
+            Owners can only be changed by site admins.
+
     CommunityRef:
       type: object
-      required: [slug, name]
+      required: [slug, name, visibility]
       properties:
         slug: { type: string }
         name: { type: string }
+        visibility: { type: string, enum: [public, private] }
+
+    TagCount:
+      type: object
+      required: [tag, count]
+      properties:
+        tag: { type: string }
+        count: { type: integer }
 
     PostInput:
       type: object
@@ -620,19 +842,31 @@ components:
         body: { type: string, maxLength: 3000 }
         media: { type: array, maxItems: 4, items: { type: string }, description: URLs returned by POST /v1/media. }
         community: { type: string, description: Community slug. Leave out to post on your profile. }
+        tags: { type: array, items: { type: string }, description: "Up to 5, like fyb or asoebi. #hashtags in the body are added too." }
+        quoteOf: { type: string, format: uuid, description: The post being quoted. Body can then be empty (a repost). }
 
     Post:
       type: object
-      required: [id, author, body, media, likeCount, commentCount, likedByMe, createdAt]
+      required: [id, author, body, media, tags, isQuote, quoteUnavailable, likeCount, commentCount, quoteCount, likedByMe, bookmarkedByMe, commentsLocked, canQuote, canModerate, isMine, createdAt]
       properties:
         id: { type: string, format: uuid }
         author: { $ref: "#/components/schemas/ProfileSummary" }
         community: { allOf: [{ $ref: "#/components/schemas/CommunityRef" }], nullable: true }
         body: { type: string }
         media: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+        quote: { $ref: "#/components/schemas/Post" }
+        isQuote: { type: boolean }
+        quoteUnavailable: { type: boolean, description: This is a quote but the quoted post is gone or hidden from you. }
         likeCount: { type: integer }
         commentCount: { type: integer }
+        quoteCount: { type: integer }
         likedByMe: { type: boolean }
+        bookmarkedByMe: { type: boolean }
+        commentsLocked: { type: boolean }
+        canQuote: { type: boolean }
+        canModerate: { type: boolean, description: You're a moderator of its community or a site admin. }
+        isMine: { type: boolean }
         createdAt: { type: string, format: date-time }
 
     PostPage:
@@ -651,7 +885,7 @@ components:
 
     Comment:
       type: object
-      required: [id, postId, author, body, deleted, createdAt]
+      required: [id, postId, author, body, deleted, canDelete, createdAt]
       properties:
         id: { type: string, format: uuid }
         postId: { type: string, format: uuid }
@@ -659,6 +893,7 @@ components:
         author: { $ref: "#/components/schemas/ProfileSummary" }
         body: { type: string }
         deleted: { type: boolean }
+        canDelete: { type: boolean }
         createdAt: { type: string, format: date-time }
 
     FeedItem:
@@ -681,19 +916,21 @@ components:
       required: [id, kind, message, read, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [follow, like, comment, reply, strike, system] }
+        kind: { type: string, enum: [follow, like, comment, reply, mention, quote, join_request, join_approved, community, strike, system] }
         actor: { allOf: [{ $ref: "#/components/schemas/ProfileSummary" }], nullable: true }
         postId: { type: string, format: uuid, nullable: true }
+        community: { allOf: [{ $ref: "#/components/schemas/CommunityRef" }], nullable: true }
         message: { type: string }
         read: { type: boolean }
         createdAt: { type: string, format: date-time }
 
     NotificationList:
       type: object
-      required: [items, unread]
+      required: [items, unread, unreadByFilter]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
         unread: { type: integer }
+        unreadByFilter: { type: object, additionalProperties: { type: integer }, description: Unread count per Activity tab. }
 
     ReportInput:
       type: object

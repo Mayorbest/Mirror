@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, EmptyState, Field, inputClass, PageTitle, Spinner } from "@/components/ui";
-import { api, errorMessage, timeAgo, uploadImage, type Ad, type AdInput, type Report } from "@/lib/api";
+import { api, errorMessage, timeAgo, uploadImage, type Ad, type AdInput, type AdminCommunity, type Report } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 export default function AdminPage() {
   const { user, loading } = useSession();
   const router = useRouter();
-  const [tab, setTab] = useState<"reports" | "ads">("reports");
+  const [tab, setTab] = useState<"reports" | "ads" | "communities">("reports");
 
   useEffect(() => {
     if (!loading && user?.role !== "admin") router.replace("/home");
@@ -21,14 +21,14 @@ export default function AdminPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageTitle>Admin</PageTitle>
       <div role="tablist" className="flex gap-1 border-b border-stroke">
-        {(["reports", "ads"] as const).map((t) => (
+        {(["reports", "ads", "communities"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`px-4 py-3 text-sm capitalize ${tab === t ? "border-b-2 border-gold font-medium" : "text-muted"}`}>
             {t}
           </button>
         ))}
       </div>
-      {tab === "reports" ? <Reports /> : <Ads />}
+      {tab === "reports" ? <Reports /> : tab === "ads" ? <Ads /> : <Communities />}
     </div>
   );
 }
@@ -214,5 +214,54 @@ function AdForm({ initial, id, onDone, onCancel }: { initial: AdInput; id?: stri
         <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save ad"}</Button>
       </div>
     </Card>
+  );
+}
+
+// ------------------------------------------------------------------ communities
+
+function Communities() {
+  const [list, setList] = useState<AdminCommunity[] | null>(null);
+  const [owner, setOwner] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const load = useCallback(() => {
+    api.GET("/v1/admin/communities").then(({ data }) => setList(data ?? []));
+  }, []);
+  useEffect(load, [load]);
+
+  const assign = async (c: AdminCommunity) => {
+    const username = (owner[c.slug] ?? "").trim().replace(/^@/, "").toLowerCase();
+    if (!username) return;
+    if (!confirm(`Make @${username} an owner of ${c.name}? They'll get full control of it.`)) return;
+    setMsg(null);
+    const { error } = await api.POST("/v1/communities/{slug}/members/{username}", { params: { path: { slug: c.slug, username } }, body: { action: "make_owner" } });
+    if (error) return setMsg({ tone: "error", text: errorMessage(error) });
+    setMsg({ tone: "success", text: `@${username} is now an owner of ${c.name}.` });
+    setOwner((o) => ({ ...o, [c.slug]: "" }));
+    load();
+  };
+
+  if (!list) return <Spinner />;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">Give each community an owner. Owners can name moderators, approve members and change settings from the community&apos;s <b>Manage</b> page. The person must have a Mirror account.</p>
+      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      <Card className="divide-y divide-stroke">
+        {list.map((c) => (
+          <div key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+            <div className="min-w-0 flex-[1_1_220px]">
+              <Link href={`/c/${c.slug}`} className="font-heading font-semibold hover:underline">{c.name}</Link>
+              <p className="text-xs text-muted">
+                {c.memberCount} members · {c.visibility}{c.minAge === 18 ? " · 18+" : ""} · owners: {c.owners.length ? c.owners.map((o) => `@${o}`).join(", ") : <b className="text-error">none</b>}
+              </p>
+            </div>
+            <label className="sr-only" htmlFor={`owner-${c.slug}`}>New owner for {c.name}</label>
+            <input id={`owner-${c.slug}`} placeholder="@username" value={owner[c.slug] ?? ""} onChange={(e) => setOwner((o) => ({ ...o, [c.slug]: e.target.value }))}
+              className={`${inputClass} min-h-9 w-40 text-sm`} />
+            <Button size="sm" onClick={() => assign(c)} disabled={!(owner[c.slug] ?? "").trim()}>Make owner</Button>
+            <Link href={`/c/${c.slug}/manage`} className="text-sm text-gold-text hover:underline">Manage</Link>
+          </div>
+        ))}
+      </Card>
+    </div>
   );
 }

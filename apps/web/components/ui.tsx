@@ -10,7 +10,7 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variants = {
   gold: "bg-gold text-on-gold hover:brightness-95",
-  navy: "bg-navy text-on-navy hover:brightness-125",
+  navy: "bg-heading text-bg hover:opacity-90", // navy in light mode, white in dark mode
   outline: "border border-stroke bg-field text-ink hover:bg-bg",
   ghost: "text-muted hover:bg-bg hover:text-ink",
   danger: "border border-error bg-field text-error hover:bg-error/5",
@@ -107,7 +107,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 export function Spinner() {
   return (
     <div className="flex justify-center py-10" role="status" aria-label="Loading">
-      <span className="h-6 w-6 animate-spin rounded-full border-2 border-stroke border-t-navy" />
+      <span className="h-6 w-6 animate-spin rounded-full border-2 border-stroke border-t-heading" />
     </div>
   );
 }

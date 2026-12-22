@@ -97,3 +97,20 @@ func TestAllowedIgnoresCaseInAddress(t *testing.T) {
 		t.Error("folder alone is not an image")
 	}
 }
+
+func TestAllowedRejectsOddNames(t *testing.T) {
+	p := []string{"https://ab12.public.blob.vercel-storage.com/media/"}
+	for _, u := range []string{
+		"https://ab12.public.blob.vercel-storage.com/media/x);color:red;.png",
+		"https://ab12.public.blob.vercel-storage.com/media/a b.jpg",
+		"https://ab12.public.blob.vercel-storage.com/media/.hidden.jpg",
+		`https://ab12.public.blob.vercel-storage.com/media/a"b.jpg`,
+	} {
+		if Allowed(p, u) {
+			t.Errorf("Allowed(%q) = true, want false", u)
+		}
+	}
+	if !Allowed(p, "https://ab12.public.blob.vercel-storage.com/media/0f3a9c.webp") {
+		t.Error("a normal upload name should be allowed")
+	}
+}
