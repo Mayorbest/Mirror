@@ -7,6 +7,8 @@
   },
   "scripts": {
     "dev": "pnpm --filter @mirror/web dev",
+    "api": "cd services/api && go run ./cmd/api",
+    "admin": "cd services/api && go run ./cmd/admin",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck"
   }

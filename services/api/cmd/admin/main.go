@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"mirror/api/internal/config"
 	"mirror/api/internal/database"
 )
 
@@ -30,6 +31,7 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	config.LoadDotEnv()
 	db, err := database.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		fmt.Println("database:", err)

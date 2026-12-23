@@ -21,6 +21,7 @@ import (
 	"mirror/api/internal/media"
 	"mirror/api/internal/moderation"
 	"mirror/api/internal/social"
+	"mirror/api/internal/store"
 )
 
 // version is set at build time: go build -ldflags "-X main.version=1.2.3"
@@ -67,6 +68,7 @@ func run() error {
 	mediaHandler.Routes(mux, auth.Require)
 	(&social.Handler{DB: db, Cfg: cfg, PickAds: adsHandler.Pick}).Routes(mux)
 	(&moderation.Handler{DB: db}).Routes(mux)
+	(&store.Handler{DB: db, Cfg: cfg}).Routes(mux)
 	adsHandler.Routes(mux)
 
 	handler := httpx.Chain(mux,

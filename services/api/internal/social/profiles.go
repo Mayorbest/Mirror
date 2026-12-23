@@ -30,6 +30,7 @@ type Profile struct {
 	IsFollowing        bool      `json:"isFollowing"`
 	IsBlocked          bool      `json:"isBlocked"`
 	IsMe               bool      `json:"isMe"`
+	StoreSlug          *string   `json:"storeSlug"` // shown as the Store tab when the store is open
 	CreatedAt          time.Time `json:"createdAt"`
 }
 
@@ -53,13 +54,15 @@ func (h *Handler) getProfile(w http.ResponseWriter, r *http.Request) {
 		         WHERE p.author_id = u.id AND p.deleted_at IS NULL AND (c.id IS NULL OR c.visibility = 'public'))::int,
 		       EXISTS (SELECT 1 FROM follows WHERE follower_id = $2::uuid AND followee_id = u.id),
 		       EXISTS (SELECT 1 FROM blocks  WHERE blocker_id  = $2::uuid AND blocked_id  = u.id),
-		       EXISTS (SELECT 1 FROM blocks  WHERE blocker_id  = u.id     AND blocked_id  = $2::uuid)
+		       EXISTS (SELECT 1 FROM blocks  WHERE blocker_id  = u.id     AND blocked_id  = $2::uuid),
+		       (SELECT st.slug::text FROM stores st WHERE st.owner_id = u.id
+		         AND (st.status = 'active' OR st.owner_id = $2::uuid))
 		FROM users u JOIN profiles pr ON pr.user_id = u.id
 		WHERE pr.username = $1 AND u.status = 'active'`, username(r), auth.ID(v), auth.AgeCap(v),
 	).Scan(&id, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Bio, &p.Instagram, &p.CreatedAt,
 		&p.XHandle, &p.TikTok, &p.BannerURL, &p.Pronouns, &p.Location, &p.Website, &p.Currently,
 		&p.OpenForCommissions, &p.Badges, &p.Communities,
-		&p.Followers, &p.Following, &p.Posts, &p.IsFollowing, &p.IsBlocked, &blockedMe)
+		&p.Followers, &p.Following, &p.Posts, &p.IsFollowing, &p.IsBlocked, &blockedMe, &p.StoreSlug)
 	if err != nil || blockedMe {
 		notFound(w, "Profile")
 		return

@@ -47,6 +47,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/auth/google/complete", h.limiter.Limit(h.googleComplete))
 	mux.HandleFunc("GET /v1/me", Require(h.me))
 	mux.HandleFunc("PATCH /v1/me", Require(h.updateMe))
+	mux.HandleFunc("DELETE /v1/me", Require(h.deleteMe))
 }
 
 // ---------------------------------------------------------------- sign-up
@@ -474,6 +475,53 @@ func (h *Handler) logOut(w http.ResponseWriter, r *http.Request) {
 	}
 	h.clearCookies(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteMe permanently deletes the signed-in account. The person types their
+// username to confirm. Everything tied to the account goes with it: profile, posts,
+// comments, likes, follows, memberships, saved posts, notifications and sessions.
+// The answer lists the account's uploaded photos so the web app can remove them
+// from file storage too.
+func (h *Handler) deleteMe(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Confirm string `json:"confirm"`
+	}
+	if !httpx.DecodeJSON(w, r, &req) {
+		return
+	}
+	ctx := r.Context()
+	v := ViewerFrom(ctx)
+	if !strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(req.Confirm), "@"), v.Username) {
+		httpx.Error(w, http.StatusBadRequest, "confirm_mismatch", "Type your username exactly to confirm.")
+		return
+	}
+	photos := []string{}
+	rows, err := h.DB.Query(ctx, `
+		SELECT u FROM (
+		  SELECT avatar_url AS u FROM profiles WHERE user_id = $1::uuid
+		  UNION SELECT banner_url FROM profiles WHERE user_id = $1::uuid
+		  UNION SELECT unnest(media) FROM posts WHERE author_id = $1::uuid
+		  UNION SELECT logo_url FROM stores WHERE owner_id = $1::uuid
+		  UNION SELECT banner_url FROM stores WHERE owner_id = $1::uuid
+		  UNION SELECT unnest(p.images) FROM products p JOIN stores s ON s.id = p.store_id WHERE s.owner_id = $1::uuid
+		) x WHERE u IS NOT NULL`, v.ID)
+	if err == nil {
+		for rows.Next() {
+			var u string
+			if rows.Scan(&u) == nil && media.Allowed(h.Cfg.MediaPrefixes(), u) {
+				photos = append(photos, u)
+			}
+		}
+		rows.Close()
+	}
+	if _, err := h.DB.Exec(ctx, `DELETE FROM users WHERE id = $1::uuid`, v.ID); err != nil {
+		slog.Error("delete account", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+		return
+	}
+	slog.Info("account deleted", "user", v.ID, "photos", len(photos))
+	h.clearCookies(w)
+	httpx.JSON(w, http.StatusOK, map[string]any{"media": photos})
 }
 
 func (h *Handler) setCookie(w http.ResponseWriter, name, value, path string, ttl time.Duration) {

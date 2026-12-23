@@ -30,6 +30,7 @@ type User struct {
 	Role               string    `json:"role"`
 	IsAdult            bool      `json:"isAdult"`
 	StrikeCount        int       `json:"strikeCount"`
+	StoreSlug          *string   `json:"storeSlug"` // the person's store, if they have one
 	CreatedAt          time.Time `json:"createdAt"`
 }
 
@@ -43,13 +44,14 @@ func LoadUser(ctx context.Context, db *pgxpool.Pool, id string) (User, error) {
 		       p.open_for_commissions, p.badges,
 		       u.account_type, u.status, u.role, u.date_of_birth, u.created_at,
 		       (SELECT count(*) FROM strikes s
-		         WHERE s.user_id = u.id AND s.created_at > now() - interval '12 months')::int
+		         WHERE s.user_id = u.id AND s.created_at > now() - interval '12 months')::int,
+		       (SELECT slug::text FROM stores WHERE owner_id = u.id)
 		FROM users u JOIN profiles p ON p.user_id = u.id
 		WHERE u.id = $1::uuid`, id,
 	).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.Instagram,
 		&u.XHandle, &u.TikTok, &u.BannerURL, &u.Pronouns, &u.Location, &u.Website, &u.Currently,
 		&u.OpenForCommissions, &u.Badges,
-		&u.AccountType, &u.Status, &u.Role, &dob, &u.CreatedAt, &u.StrikeCount)
+		&u.AccountType, &u.Status, &u.Role, &dob, &u.CreatedAt, &u.StrikeCount, &u.StoreSlug)
 	if err != nil {
 		return User{}, err
 	}

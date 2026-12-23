@@ -181,7 +181,8 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Permanently deletes your account and everything tied to it. Type your username to confirm. The web app calls this through /api/account, which also removes the photos from file storage. */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         patch: operations["updateMe"];
@@ -745,6 +746,209 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open stores with at least one product, newest first. */
+        get: operations["listStores"];
+        put?: never;
+        /** Open your store. Adults only for now, one store per person. */
+        post: operations["createStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        get: operations["getStore"];
+        /** The owner edits the store, or pauses and reopens it. */
+        put: operations["updateStore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{slug}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        /** A store's products. The owner also sees hidden listings. */
+        get: operations["storeProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Shop. Visible products from open stores. */
+        get: operations["browseProducts"];
+        put?: never;
+        /** List a product in your store. */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["getProduct"];
+        /** The seller edits a listing (send every field). */
+        put: operations["updateProduct"];
+        post?: never;
+        /** The seller deletes a listing, or an admin removes it. */
+        delete: operations["deleteProduct"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Save an item (private). notify asks to hear when it can be bought. */
+        put: operations["saveProduct"];
+        post?: never;
+        delete: operations["unsaveProduct"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/saved-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your saved items. Only you can see them. */
+        get: operations["savedProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Public questions and answers, oldest first. */
+        get: operations["listProductComments"];
+        put?: never;
+        post: operations["createProductComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/product-comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** The author, the seller or an admin removes a question or answer. */
+        delete: operations["deleteProductComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminListStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stores/{slug}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend a store or reopen it. The owner is told. */
+        post: operations["adminSetStoreStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/communities": {
         parameters: {
             query?: never;
@@ -888,6 +1092,8 @@ export interface components {
             isAdult: boolean;
             /** @description Active strikes in the last 12 months. Banned at 5. */
             strikeCount: number;
+            /** @description Your store */
+            storeSlug?: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -933,6 +1139,8 @@ export interface components {
             isFollowing: boolean;
             isBlocked: boolean;
             isMe: boolean;
+            /** @description Their store */
+            storeSlug?: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1106,14 +1314,140 @@ export interface components {
             items: components["schemas"]["FeedItem"][];
             nextCursor?: string | null;
         };
+        StoreOwner: {
+            username: string;
+            displayName?: string | null;
+            avatarUrl?: string | null;
+        };
+        Store: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            bio?: string | null;
+            logoUrl?: string | null;
+            bannerUrl?: string | null;
+            location?: string | null;
+            deliveryNote?: string | null;
+            returnsNote?: string | null;
+            /** @enum {string} */
+            status: "active" | "paused" | "suspended";
+            productCount: number;
+            owner: components["schemas"]["StoreOwner"];
+            isMine: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StoreInput: {
+            name: string;
+            /** @description 3-40 letters, numbers and dashes. Made from the name when empty. */
+            slug?: string;
+            bio?: string | null;
+            logoUrl?: string | null;
+            bannerUrl?: string | null;
+            location?: string | null;
+            deliveryNote?: string | null;
+            returnsNote?: string | null;
+            /**
+             * @description Update only.
+             * @enum {string}
+             */
+            status?: "active" | "paused";
+        };
+        StorePage: {
+            items: components["schemas"]["Store"][];
+            nextCursor?: string | null;
+        };
+        /** @enum {string} */
+        ProductCategory: "clothing" | "shoes" | "bags" | "accessories" | "jewellery" | "beauty" | "hair" | "fabrics" | "home" | "art" | "other";
+        StoreRef: {
+            slug: string;
+            name: string;
+            logoUrl?: string | null;
+            location?: string | null;
+            /** @description The seller's username. */
+            owner: string;
+        };
+        Product: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            description?: string | null;
+            /**
+             * Format: int64
+             * @description Price in kobo (₦1 = 100 kobo).
+             */
+            priceKobo: number;
+            category: components["schemas"]["ProductCategory"];
+            sizes: string[];
+            madeToOrder: boolean;
+            /** @description Null when made to order. 0 means sold out. */
+            stock?: number | null;
+            deliveryDays: number;
+            images: string[];
+            visible: boolean;
+            saveCount: number;
+            commentCount: number;
+            store: components["schemas"]["StoreRef"];
+            isMine: boolean;
+            canModerate: boolean;
+            savedByMe: boolean;
+            notifyMe: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProductInput: {
+            title: string;
+            description?: string | null;
+            /** Format: int64 */
+            priceKobo: number;
+            category: components["schemas"]["ProductCategory"];
+            sizes: string[];
+            madeToOrder: boolean;
+            stock?: number | null;
+            deliveryDays: number;
+            images: string[];
+            visible: boolean;
+        };
+        ProductPage: {
+            items: components["schemas"]["Product"][];
+            nextCursor?: string | null;
+        };
+        ProductComment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parentId?: string | null;
+            author: components["schemas"]["StoreOwner"];
+            isSeller: boolean;
+            body: string;
+            deleted: boolean;
+            canDelete: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminStore: {
+            slug: string;
+            name: string;
+            owner: string;
+            /** @enum {string} */
+            status: "active" | "paused" | "suspended";
+            productCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
         Notification: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "follow" | "like" | "comment" | "reply" | "mention" | "quote" | "join_request" | "join_approved" | "community" | "strike" | "system";
+            kind: "follow" | "like" | "comment" | "reply" | "mention" | "quote" | "join_request" | "join_approved" | "community" | "strike" | "system" | "product_question" | "product_reply" | "product";
             actor?: components["schemas"]["ProfileSummary"] | null;
             /** Format: uuid */
             postId?: string | null;
+            /** Format: uuid */
+            productId?: string | null;
             community?: components["schemas"]["CommunityRef"] | null;
             message: string;
             read: boolean;
@@ -1130,8 +1464,8 @@ export interface components {
         };
         ReportInput: {
             /** @enum {string} */
-            targetType: "post" | "comment" | "user";
-            /** @description Post or comment id */
+            targetType: "post" | "comment" | "user" | "product" | "product_comment";
+            /** @description Post */
             targetId: string;
             /** @enum {string} */
             reason: "spam" | "harassment" | "pornography" | "minor_safety" | "scam" | "threat" | "other";
@@ -1141,7 +1475,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            targetType: "post" | "comment" | "user";
+            targetType: "post" | "comment" | "user" | "product" | "product_comment";
             targetId: string;
             targetPreview?: string | null;
             targetOwner?: string | null;
@@ -1578,6 +1912,36 @@ export interface operations {
                     "application/json": components["schemas"]["User"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    confirm: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted and signed out. Lists the account's uploaded photos so file storage can be cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        media: string[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
         };
     };
@@ -2580,6 +2944,462 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Report"];
                 };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStores: {
+        parameters: {
+            query?: {
+                /** @description Search store names. */
+                q?: string;
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePage"];
+                };
+            };
+        };
+    };
+    createStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreInput"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    storeProducts: {
+        parameters: {
+            query?: {
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Products */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    browseProducts: {
+        parameters: {
+            query?: {
+                category?: components["schemas"]["ProductCategory"];
+                q?: string;
+                sort?: "new" | "price_low" | "price_high";
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Products */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    notify: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unsaveProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    savedProducts: {
+        parameters: {
+            query?: {
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Products */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listProductComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Questions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductComment"][];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProductComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                    /** Format: uuid */
+                    parentId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductComment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteProductComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    adminListStores: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStore"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetStoreStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "active" | "suspended";
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

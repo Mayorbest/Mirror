@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -20,6 +20,7 @@ tags:
   - name: posts
   - name: feed
   - name: notifications
+  - name: stores
   - name: moderation
   - name: ads
   - name: admin
@@ -144,6 +145,15 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileUpdate" } } } }
       responses:
         "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    delete:
+      tags: [auth]
+      operationId: deleteMe
+      summary: Permanently deletes your account and everything tied to it. Type your username to confirm. The web app calls this through /api/account, which also removes the photos from file storage.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [confirm], properties: { confirm: { type: string } } } } } }
+      responses:
+        "200": { description: Deleted and signed out. Lists the account's uploaded photos so file storage can be cleared., content: { application/json: { schema: { type: object, required: [media], properties: { media: { type: array, items: { type: string } } } } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
@@ -544,6 +554,191 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/stores:
+    get:
+      tags: [stores]
+      operationId: listStores
+      summary: Open stores with at least one product, newest first.
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: Search store names. }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200": { description: Stores, content: { application/json: { schema: { $ref: "#/components/schemas/StorePage" } } } }
+    post:
+      tags: [stores]
+      operationId: createStore
+      summary: Open your store. Adults only for now, one store per person.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StoreInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Store" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/stores/{slug}:
+    parameters: [{ $ref: "#/components/parameters/Slug" }]
+    get:
+      tags: [stores]
+      operationId: getStore
+      responses:
+        "200": { description: Store, content: { application/json: { schema: { $ref: "#/components/schemas/Store" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [stores]
+      operationId: updateStore
+      summary: The owner edits the store, or pauses and reopens it.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StoreInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Store" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/stores/{slug}/products:
+    parameters: [{ $ref: "#/components/parameters/Slug" }]
+    get:
+      tags: [stores]
+      operationId: storeProducts
+      summary: A store's products. The owner also sees hidden listings.
+      parameters: [{ $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { description: Products, content: { application/json: { schema: { $ref: "#/components/schemas/ProductPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/products:
+    get:
+      tags: [stores]
+      operationId: browseProducts
+      summary: The Shop. Visible products from open stores.
+      parameters:
+        - { name: category, in: query, schema: { $ref: "#/components/schemas/ProductCategory" } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [new, price_low, price_high] } }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200": { description: Products, content: { application/json: { schema: { $ref: "#/components/schemas/ProductPage" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [stores]
+      operationId: createProduct
+      summary: List a product in your store.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProductInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/products/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [stores]
+      operationId: getProduct
+      responses:
+        "200": { description: Product, content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [stores]
+      operationId: updateProduct
+      summary: The seller edits a listing (send every field).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProductInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [stores]
+      operationId: deleteProduct
+      summary: The seller deletes a listing, or an admin removes it.
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/products/{id}/save:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [stores]
+      operationId: saveProduct
+      summary: Save an item (private). notify asks to hear when it can be bought.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [notify], properties: { notify: { type: boolean } } } } } }
+      responses:
+        "204": { description: Saved }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [stores]
+      operationId: unsaveProduct
+      responses:
+        "204": { description: Removed }
+
+  /v1/me/saved-products:
+    get:
+      tags: [stores]
+      operationId: savedProducts
+      summary: Your saved items. Only you can see them.
+      parameters: [{ $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { description: Products, content: { application/json: { schema: { $ref: "#/components/schemas/ProductPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/products/{id}/comments:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [stores]
+      operationId: listProductComments
+      summary: Public questions and answers, oldest first.
+      responses:
+        "200": { description: Questions, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ProductComment" } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [stores]
+      operationId: createProductComment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 1000 }
+                parentId: { type: string, format: uuid, nullable: true }
+      responses:
+        "201": { description: Posted, content: { application/json: { schema: { $ref: "#/components/schemas/ProductComment" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/product-comments/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      tags: [stores]
+      operationId: deleteProductComment
+      summary: The author, the seller or an admin removes a question or answer.
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/admin/stores:
+    get:
+      tags: [admin]
+      operationId: adminListStores
+      parameters: [{ name: q, in: query, schema: { type: string } }]
+      responses:
+        "200": { description: Stores, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AdminStore" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/admin/stores/{slug}/status:
+    parameters: [{ $ref: "#/components/parameters/Slug" }]
+    post:
+      tags: [admin]
+      operationId: adminSetStoreStatus
+      summary: Suspend a store or reopen it. The owner is told.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [active, suspended] } } } } } }
+      responses:
+        "204": { description: Done }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/admin/communities:
     get:
       tags: [admin]
@@ -687,6 +882,7 @@ components:
         role: { type: string, enum: [user, admin] }
         isAdult: { type: boolean }
         strikeCount: { type: integer, description: Active strikes in the last 12 months. Banned at 5. }
+        storeSlug: { type: string, nullable: true, description: Your store, if you have one. }
         createdAt: { type: string, format: date-time }
 
     Badge:
@@ -743,6 +939,7 @@ components:
             isFollowing: { type: boolean }
             isBlocked: { type: boolean }
             isMe: { type: boolean }
+            storeSlug: { type: string, nullable: true, description: Their store, when it's open. }
             createdAt: { type: string, format: date-time }
 
     CommunityInput:
@@ -911,14 +1108,148 @@ components:
         items: { type: array, items: { $ref: "#/components/schemas/FeedItem" } }
         nextCursor: { type: string, nullable: true }
 
+    StoreOwner:
+      type: object
+      required: [username]
+      properties:
+        username: { type: string }
+        displayName: { type: string, nullable: true }
+        avatarUrl: { type: string, nullable: true }
+
+    Store:
+      type: object
+      required: [id, slug, name, status, productCount, owner, isMine, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        bio: { type: string, nullable: true }
+        logoUrl: { type: string, nullable: true }
+        bannerUrl: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        deliveryNote: { type: string, nullable: true }
+        returnsNote: { type: string, nullable: true }
+        status: { type: string, enum: [active, paused, suspended] }
+        productCount: { type: integer }
+        owner: { $ref: "#/components/schemas/StoreOwner" }
+        isMine: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    StoreInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60 }
+        slug: { type: string, description: "3-40 letters, numbers and dashes. Made from the name when empty." }
+        bio: { type: string, nullable: true, maxLength: 500 }
+        logoUrl: { type: string, nullable: true }
+        bannerUrl: { type: string, nullable: true }
+        location: { type: string, nullable: true, maxLength: 60 }
+        deliveryNote: { type: string, nullable: true, maxLength: 300 }
+        returnsNote: { type: string, nullable: true, maxLength: 300 }
+        status: { type: string, enum: [active, paused], description: Update only. }
+
+    StorePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Store" } }
+        nextCursor: { type: string, nullable: true }
+
+    ProductCategory:
+      type: string
+      enum: [clothing, shoes, bags, accessories, jewellery, beauty, hair, fabrics, home, art, other]
+
+    StoreRef:
+      type: object
+      required: [slug, name, owner]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        logoUrl: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        owner: { type: string, description: The seller's username. }
+
+    Product:
+      type: object
+      required: [id, title, priceKobo, category, sizes, madeToOrder, deliveryDays, images, visible, saveCount, commentCount, store, isMine, canModerate, savedByMe, notifyMe, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        priceKobo: { type: integer, format: int64, description: "Price in kobo (₦1 = 100 kobo)." }
+        category: { $ref: "#/components/schemas/ProductCategory" }
+        sizes: { type: array, items: { type: string } }
+        madeToOrder: { type: boolean }
+        stock: { type: integer, nullable: true, description: "Null when made to order. 0 means sold out." }
+        deliveryDays: { type: integer }
+        images: { type: array, items: { type: string } }
+        visible: { type: boolean }
+        saveCount: { type: integer }
+        commentCount: { type: integer }
+        store: { $ref: "#/components/schemas/StoreRef" }
+        isMine: { type: boolean }
+        canModerate: { type: boolean }
+        savedByMe: { type: boolean }
+        notifyMe: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ProductInput:
+      type: object
+      required: [title, priceKobo, category, sizes, madeToOrder, deliveryDays, images, visible]
+      properties:
+        title: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string, nullable: true, maxLength: 3000 }
+        priceKobo: { type: integer, format: int64, minimum: 10000 }
+        category: { $ref: "#/components/schemas/ProductCategory" }
+        sizes: { type: array, maxItems: 20, items: { type: string, maxLength: 20 } }
+        madeToOrder: { type: boolean }
+        stock: { type: integer, nullable: true, minimum: 0 }
+        deliveryDays: { type: integer, minimum: 1, maximum: 60 }
+        images: { type: array, minItems: 1, maxItems: 8, items: { type: string } }
+        visible: { type: boolean }
+
+    ProductPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Product" } }
+        nextCursor: { type: string, nullable: true }
+
+    ProductComment:
+      type: object
+      required: [id, author, isSeller, body, deleted, canDelete, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        parentId: { type: string, format: uuid, nullable: true }
+        author: { $ref: "#/components/schemas/StoreOwner" }
+        isSeller: { type: boolean }
+        body: { type: string }
+        deleted: { type: boolean }
+        canDelete: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    AdminStore:
+      type: object
+      required: [slug, name, owner, status, productCount, createdAt]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        owner: { type: string }
+        status: { type: string, enum: [active, paused, suspended] }
+        productCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+
     Notification:
       type: object
       required: [id, kind, message, read, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [follow, like, comment, reply, mention, quote, join_request, join_approved, community, strike, system] }
+        kind: { type: string, enum: [follow, like, comment, reply, mention, quote, join_request, join_approved, community, strike, system, product_question, product_reply, product] }
         actor: { allOf: [{ $ref: "#/components/schemas/ProfileSummary" }], nullable: true }
         postId: { type: string, format: uuid, nullable: true }
+        productId: { type: string, format: uuid, nullable: true }
         community: { allOf: [{ $ref: "#/components/schemas/CommunityRef" }], nullable: true }
         message: { type: string }
         read: { type: boolean }
@@ -936,8 +1267,8 @@ components:
       type: object
       required: [targetType, targetId, reason]
       properties:
-        targetType: { type: string, enum: [post, comment, user] }
-        targetId: { type: string, description: Post or comment id, or a username. }
+        targetType: { type: string, enum: [post, comment, user, product, product_comment] }
+        targetId: { type: string, description: Post, comment or product id, or a username. }
         reason: { type: string, enum: [spam, harassment, pornography, minor_safety, scam, threat, other] }
         details: { type: string, maxLength: 1000 }
 
@@ -946,7 +1277,7 @@ components:
       required: [id, targetType, targetId, reason, status, reporter, createdAt]
       properties:
         id: { type: string, format: uuid }
-        targetType: { type: string, enum: [post, comment, user] }
+        targetType: { type: string, enum: [post, comment, user, product, product_comment] }
         targetId: { type: string }
         targetPreview: { type: string, nullable: true }
         targetOwner: { type: string, nullable: true }

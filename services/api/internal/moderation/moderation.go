@@ -71,8 +71,12 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		err = h.exists(ctx, `SELECT 1 FROM comments WHERE id = $1::uuid`, target)
 	case "user":
 		err = h.DB.QueryRow(ctx, `SELECT user_id::text FROM profiles WHERE username = $1`, strings.ToLower(target)).Scan(&target)
+	case "product":
+		err = h.exists(ctx, `SELECT 1 FROM products WHERE id = $1::uuid AND deleted_at IS NULL`, target)
+	case "product_comment":
+		err = h.exists(ctx, `SELECT 1 FROM product_comments WHERE id = $1::uuid`, target)
 	default:
-		httpx.Error(w, http.StatusBadRequest, "bad_target", "You can report a post, a comment or a user.")
+		httpx.Error(w, http.StatusBadRequest, "bad_target", "You can report a post, a comment, a product or a user.")
 		return
 	}
 	if err != nil {
@@ -121,10 +125,14 @@ SELECT r.id::text, r.target_type, r.target_id,
        CASE r.target_type
          WHEN 'post'    THEN (SELECT left(body, 280) FROM posts    WHERE id = r.target_id::uuid)
          WHEN 'comment' THEN (SELECT left(body, 280) FROM comments WHERE id = r.target_id::uuid)
+         WHEN 'product' THEN (SELECT left(title || ' · ' || COALESCE(description, ''), 280) FROM products WHERE id = r.target_id::uuid)
+         WHEN 'product_comment' THEN (SELECT left(body, 280) FROM product_comments WHERE id = r.target_id::uuid)
        END,
        CASE r.target_type
          WHEN 'post'    THEN (SELECT pr.username::text FROM posts x    JOIN profiles pr ON pr.user_id = x.author_id WHERE x.id = r.target_id::uuid)
          WHEN 'comment' THEN (SELECT pr.username::text FROM comments x JOIN profiles pr ON pr.user_id = x.author_id WHERE x.id = r.target_id::uuid)
+         WHEN 'product' THEN (SELECT pr.username::text FROM products x JOIN stores s ON s.id = x.store_id JOIN profiles pr ON pr.user_id = s.owner_id WHERE x.id = r.target_id::uuid)
+         WHEN 'product_comment' THEN (SELECT pr.username::text FROM product_comments x JOIN profiles pr ON pr.user_id = x.author_id WHERE x.id = r.target_id::uuid)
          ELSE                (SELECT username::text FROM profiles WHERE user_id = r.target_id::uuid)
        END,
        r.reason, r.details, r.status, r.resolution, rp.username::text, r.created_at
@@ -236,6 +244,11 @@ func (h *Handler) apply(ctx context.Context, tx pgx.Tx, action, targetType, targ
 		err = tx.QueryRow(ctx, `UPDATE posts SET deleted_at = COALESCE(deleted_at, now()) WHERE id = $1::uuid RETURNING author_id::text`, targetID).Scan(&owner)
 	case "comment":
 		err = tx.QueryRow(ctx, `UPDATE comments SET deleted_at = COALESCE(deleted_at, now()) WHERE id = $1::uuid RETURNING author_id::text`, targetID).Scan(&owner)
+	case "product":
+		err = tx.QueryRow(ctx, `UPDATE products p SET deleted_at = COALESCE(p.deleted_at, now()) FROM stores s
+			WHERE p.id = $1::uuid AND s.id = p.store_id RETURNING s.owner_id::text`, targetID).Scan(&owner)
+	case "product_comment":
+		err = tx.QueryRow(ctx, `UPDATE product_comments SET deleted_at = COALESCE(deleted_at, now()) WHERE id = $1::uuid RETURNING author_id::text`, targetID).Scan(&owner)
 	default:
 		owner = targetID
 	}
@@ -264,9 +277,11 @@ func (h *Handler) apply(ctx context.Context, tx pgx.Tx, action, targetType, targ
 		return auth.RevokeAllSessions(ctx, tx, owner)
 	}
 	what := map[string]string{
-		"post":    "One of your posts was removed for",
-		"comment": "One of your comments was removed for",
-		"user":    "Your account was given a strike for",
+		"post":            "One of your posts was removed for",
+		"comment":         "One of your comments was removed for",
+		"product":         "One of your product listings was removed for",
+		"product_comment": "One of your product questions was removed for",
+		"user":            "Your account was given a strike for",
 	}[targetType]
 	msg := fmt.Sprintf("%s %s. Strike %d of %d. At %d strikes the account is banned.",
 		what, reasons[reason], strikes, strikesToBan, strikesToBan)

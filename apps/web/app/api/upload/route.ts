@@ -12,7 +12,9 @@ const MAX_BYTES = 4 * 1024 * 1024; // Vercel functions accept request bodies up 
 
 function apiBase(req: Request): string {
   const configured = process.env.NEXT_PUBLIC_API_URL;
-  return configured ? configured.replace(/\/$/, "") : new URL(req.url).origin;
+  if (configured) return configured.replace(/\/$/, "");
+  // On your PC the Go API runs separately on port 8080; on Vercel it shares the site's address.
+  return process.env.NODE_ENV === "production" ? new URL(req.url).origin : "http://localhost:8080";
 }
 
 function fail(status: number, code: string, message: string) {

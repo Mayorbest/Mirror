@@ -22,6 +22,43 @@ export type TagCount = Schemas["TagCount"];
 export type Member = Schemas["Member"];
 export type AdminCommunity = Schemas["AdminCommunity"];
 export type Badge = Schemas["Badge"];
+export type Store = Schemas["Store"];
+export type StoreInput = Schemas["StoreInput"];
+export type Product = Schemas["Product"];
+export type ProductInput = Schemas["ProductInput"];
+export type ProductCategory = Schemas["ProductCategory"];
+export type ProductComment = Schemas["ProductComment"];
+export type AdminStore = Schemas["AdminStore"];
+
+/** Shop categories, in the order they're shown. Same list as the API. */
+export const CATEGORIES: { key: ProductCategory; label: string }[] = [
+  { key: "clothing", label: "Clothing" },
+  { key: "shoes", label: "Shoes" },
+  { key: "bags", label: "Bags" },
+  { key: "accessories", label: "Accessories" },
+  { key: "jewellery", label: "Jewellery" },
+  { key: "beauty", label: "Beauty" },
+  { key: "hair", label: "Hair" },
+  { key: "fabrics", label: "Fabrics" },
+  { key: "home", label: "Home & lifestyle" },
+  { key: "art", label: "Art" },
+  { key: "other", label: "Other" },
+];
+
+export const categoryLabel = (c: string) => CATEGORIES.find((x) => x.key === c)?.label ?? c;
+
+/** ₦12,500 from kobo. */
+export function naira(kobo: number): string {
+  return "₦" + new Intl.NumberFormat("en-NG", { maximumFractionDigits: 0 }).format(Math.round(kobo / 100));
+}
+
+/** "Sold out", "Made to order", "Only 2 left" or null. */
+export function stockLabel(p: Pick<Product, "madeToOrder" | "stock">): string | null {
+  if (p.madeToOrder) return "Made to order";
+  if (p.stock === 0) return "Sold out";
+  if (p.stock != null && p.stock <= 3) return `Only ${p.stock} left`;
+  return null;
+}
 
 /** Profile badges, in the order they're offered. Same list as the API. */
 export const BADGES: Badge[] = [

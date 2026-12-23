@@ -31,6 +31,7 @@ const devSecret = "dev-only-secret-change-me"
 
 // Load reads the environment. It fails fast on settings the API cannot run without.
 func Load() (Config, error) {
+	LoadDotEnv()
 	c := Config{
 		Env:                getenv("APP_ENV", "development"),
 		Port:               getenv("PORT", getenv("API_PORT", "8080")), // hosts like Vercel set PORT

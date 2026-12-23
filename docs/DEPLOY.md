@@ -20,6 +20,11 @@ make migrate DATABASE_URL="postgres://…neon…?sslmode=require"
 
 Use the non-pooled URL (`DATABASE_URL_UNPOOLED` in Vercel's env list) for migrations if the pooled one complains.
 
+No `make` on your PC? Use Neon's **SQL Editor** instead:
+
+- New, empty database: paste `infra/neon-setup.sql` and click Run (it wipes the database first).
+- Existing database: run each `infra/neon-update-00N.sql` you haven't run yet, in order, once each. `SELECT version FROM schema_migrations;` tells you the last one run (6 = stores).
+
 ## 3. Images (Vercel Blob)
 
 1. **Storage → Create → Blob** → connect it to the project. Vercel adds `BLOB_READ_WRITE_TOKEN`.
@@ -39,6 +44,8 @@ Settings → Environment Variables (Production):
 | `MEDIA_URL_PREFIX` | from step 3 |
 | `SMTP_URL`, `EMAIL_FROM` | when the email provider is ready (until then, emails print in the API logs) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, see below |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | the email shown on the Privacy, Terms and Delete-account pages |
+| `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_SHA256` | once the Play Store app exists, see `docs/ANDROID.md` |
 
 Leave `NEXT_PUBLIC_API_URL` **unset** on Vercel. Then **Deployments → ⋯ → Redeploy**.
 
@@ -73,7 +80,7 @@ Settings → Domains → add `yourdomain.com`, follow the DNS steps, then change
 
 ## Before launch checklist
 
-- [ ] Privacy Policy, Terms and Community Guidelines pages written by the lawyer and linked in the footer
+- [ ] Lawyer reviews the draft Privacy Policy, Terms and Community Guidelines (`/privacy`, `/terms`, `/guidelines`), then remove the "Draft" notice in `apps/web/app/(legal)/layout.tsx`
 - [ ] Lawyer confirms the guardian-consent wording on `/guardian/[token]`
 - [ ] Real SMTP set up, and the guardian email tested end to end
 - [ ] `JWT_SECRET` set, https everywhere

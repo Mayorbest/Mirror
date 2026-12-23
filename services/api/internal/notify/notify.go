@@ -36,3 +36,17 @@ func SendCommunity(ctx context.Context, q database.Execer, userID, actorID, comm
 		slog.Error("notify", "err", err, "kind", kind)
 	}
 }
+
+// SendProduct is Send for product questions and answers.
+func SendProduct(ctx context.Context, q database.Execer, userID, actorID, productID, kind, message string) {
+	if userID == "" || userID == actorID {
+		return
+	}
+	_, err := q.Exec(ctx, `
+		INSERT INTO notifications (user_id, kind, actor_id, product_id, message)
+		VALUES ($1::uuid, $2, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5)`,
+		userID, kind, actorID, productID, message)
+	if err != nil {
+		slog.Error("notify", "err", err, "kind", kind)
+	}
+}
