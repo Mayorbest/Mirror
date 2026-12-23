@@ -84,6 +84,11 @@ export default function SignUpPage() {
           <Button variant="gold" onClick={submit} disabled={busy || age === null || (teen && !f.guardianEmail)}>
             {busy ? "Creating…" : teen ? "SEND APPROVAL REQUEST →" : "CREATE ACCOUNT →"}
           </Button>
+          <p className="text-xs leading-5 text-muted">
+            By joining you agree to Mirror&apos;s <Link href="/terms" target="_blank" className="text-gold-text underline">Terms</Link>,{" "}
+            <Link href="/guidelines" target="_blank" className="text-gold-text underline">Community Guidelines</Link> and{" "}
+            <Link href="/privacy" target="_blank" className="text-gold-text underline">Privacy Policy</Link>.
+          </p>
           <button className="text-sm text-gold-text hover:underline" onClick={() => setStep(1)}>Back</button>
         </>
       )}

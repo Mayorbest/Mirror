@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Composer } from "@/components/composer";
@@ -28,6 +29,9 @@ function NewPost() {
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
       <PageTitle>{community ? `Post in ${community.name}` : "Create a post"}</PageTitle>
       <Composer community={community?.slug} onPosted={(p) => router.push(`/p/${p.id}`)} />
+      {!community && user.storeSlug && (
+        <Link href="/store/products/new" className="self-start text-sm font-semibold text-gold-text hover:underline">Selling something? List it in your store instead →</Link>
+      )}
     </div>
   );
 }

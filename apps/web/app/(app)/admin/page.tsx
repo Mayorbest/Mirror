@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, EmptyState, Field, inputClass, PageTitle, Spinner } from "@/components/ui";
-import { api, errorMessage, timeAgo, uploadImage, type Ad, type AdInput, type AdminCommunity, type Report } from "@/lib/api";
+import { api, errorMessage, timeAgo, uploadImage, type Ad, type AdInput, type AdminCommunity, type AdminStore, type Report } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 export default function AdminPage() {
   const { user, loading } = useSession();
   const router = useRouter();
-  const [tab, setTab] = useState<"reports" | "ads" | "communities">("reports");
+  const [tab, setTab] = useState<"reports" | "ads" | "communities" | "stores">("reports");
 
   useEffect(() => {
     if (!loading && user?.role !== "admin") router.replace("/home");
@@ -21,14 +21,14 @@ export default function AdminPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageTitle>Admin</PageTitle>
       <div role="tablist" className="flex gap-1 border-b border-stroke">
-        {(["reports", "ads", "communities"] as const).map((t) => (
+        {(["reports", "ads", "communities", "stores"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`px-4 py-3 text-sm capitalize ${tab === t ? "border-b-2 border-gold font-medium" : "text-muted"}`}>
             {t}
           </button>
         ))}
       </div>
-      {tab === "reports" ? <Reports /> : tab === "ads" ? <Ads /> : <Communities />}
+      {tab === "reports" ? <Reports /> : tab === "ads" ? <Ads /> : tab === "stores" ? <Stores /> : <Communities />}
     </div>
   );
 }
@@ -61,7 +61,7 @@ function Reports() {
     load();
   };
 
-  const link = (r: Report) => (r.targetType === "post" ? `/p/${r.targetId}` : r.targetType === "user" && r.targetOwner ? `/u/${r.targetOwner}` : null);
+  const link = (r: Report) => (r.targetType === "post" ? `/p/${r.targetId}` : r.targetType === "product" ? `/product/${r.targetId}` : r.targetType === "user" && r.targetOwner ? `/u/${r.targetOwner}` : null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -262,6 +262,51 @@ function Communities() {
           </div>
         ))}
       </Card>
+    </div>
+  );
+}
+
+function Stores() {
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<AdminStore[] | null>(null);
+  const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const load = useCallback((query: string) => {
+    api.GET("/v1/admin/stores", { params: { query: { q: query || undefined } } }).then(({ data }) => setList(data ?? []));
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => load(q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [q, load]);
+
+  const setStatus = async (s: AdminStore, status: "active" | "suspended") => {
+    if (status === "suspended" && !confirm(`Suspend ${s.name}? It will be hidden from everyone and @${s.owner} will be told.`)) return;
+    setMsg(null);
+    const { error } = await api.POST("/v1/admin/stores/{slug}/status", { params: { path: { slug: s.slug } }, body: { status } });
+    if (error) return setMsg({ tone: "error", text: errorMessage(error) });
+    setMsg({ tone: "success", text: status === "suspended" ? `${s.name} is suspended.` : `${s.name} is open again.` });
+    load(q.trim());
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">Every store on Mirror. Suspending hides the store and all its products; the owner can still see it and is told why. Remove single products from the product page or the Reports tab.</p>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by store or @owner" className={`${inputClass} rounded-full`} />
+      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {!list ? <Spinner /> : list.length === 0 ? <EmptyState title="No stores yet" /> : (
+        <Card className="divide-y divide-stroke">
+          {list.map((s) => (
+            <div key={s.slug} className="flex flex-wrap items-center gap-3 px-5 py-4">
+              <div className="min-w-0 flex-[1_1_220px]">
+                <Link href={`/s/${s.slug}`} className="font-heading font-semibold hover:underline">{s.name}</Link>
+                <p className="text-xs text-muted">@{s.owner} · {s.productCount} live products · opened {timeAgo(s.createdAt)} · <b className={s.status === "suspended" ? "text-error" : ""}>{s.status}</b></p>
+              </div>
+              {s.status === "suspended"
+                ? <Button size="sm" variant="outline" onClick={() => setStatus(s, "active")}>Reopen</Button>
+                : <Button size="sm" variant="danger" onClick={() => setStatus(s, "suspended")}>Suspend</Button>}
+            </div>
+          ))}
+        </Card>
+      )}
     </div>
   );
 }

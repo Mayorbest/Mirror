@@ -37,6 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const links = [
     { href: "/home", label: "Home", icon: icons.home },
     { href: "/explore", label: "Explore", icon: icons.explore },
+    { href: "/shop", label: "Shop", icon: icons.bag },
     ...(user
       ? [
           { href: "/notifications", label: "Activity", icon: icons.bell, badge: unread },
@@ -46,9 +47,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       : []),
     ...(user?.role === "admin" ? [{ href: "/admin", label: "Admin", icon: icons.shield }] : []),
   ];
+  const inShop = ["/shop", "/s/", "/product/", "/store"].some((x) => pathname.startsWith(x));
   const active = (href: string) =>
+    href === "/shop" ? inShop :
     href === profileHref ? pathname === href || pathname.startsWith("/profile") : pathname.startsWith(href) ||
       (href === "/explore" && (pathname.startsWith("/c/") || pathname.startsWith("/communities") || pathname.startsWith("/t/")));
+
+  // The phone tab bar has no Shop tab: the Shop lives inside Explore there.
+  const activeTab = (href: string) => active(href) || (href === "/explore" && inShop);
 
   const tabs = [
     { href: "/home", label: "Home", icon: icons.home },
@@ -126,8 +132,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {t.label}
               </Link>
             ) : (
-              <Link key={t.label} href={t.href} aria-current={active(t.href) ? "page" : undefined}
-                className={`relative flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px] font-semibold ${active(t.href) ? "text-heading" : "text-muted"}`}>
+              <Link key={t.label} href={t.href} aria-current={activeTab(t.href) ? "page" : undefined}
+                className={`relative flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px] font-semibold ${activeTab(t.href) ? "text-heading" : "text-muted"}`}>
                 <Icon d={t.icon} size={22} filled={false} />
                 {t.label}
                 {t.badge ? <span className="absolute top-0.5 right-[calc(50%-20px)] min-w-4 rounded-full bg-gold px-1 text-center text-[9px] leading-4 font-bold text-on-gold">{t.badge > 99 ? "99+" : t.badge}</span> : null}

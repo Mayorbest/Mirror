@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CommunityCard } from "@/components/community-card";
 import { Icon, icons } from "@/components/icons";
 import { Modal } from "@/components/modal";
+import { ExploreTabs } from "@/components/shop";
 import { Alert, Button, EmptyState, Field, inputClass, Kicker, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage, type Community, type TagCount } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -38,6 +39,7 @@ export default function ExplorePage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <ExploreTabs />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Kicker>Explore</Kicker>

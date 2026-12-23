@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CommunityCard } from "@/components/community-card";
 import { asFeed, Feed } from "@/components/feed";
+import { ProductGrid } from "@/components/shop";
 import { Icon, icons } from "@/components/icons";
 import { Lightbox } from "@/components/lightbox";
 import { ReportDialog } from "@/components/report-dialog";
@@ -12,7 +13,7 @@ import { Avatar, Button, EmptyState, Spinner } from "@/components/ui";
 import { api, compact, coverGradient, type Community, type Post, type Profile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-type Tab = "posts" | "media" | "communities" | "saved";
+type Tab = "posts" | "store" | "media" | "communities" | "saved";
 
 export default function ProfilePage() {
   const { username } = useParams<{ username: string }>();
@@ -67,6 +68,7 @@ export default function ProfilePage() {
   const websiteLabel = p.website?.replace(/^https?:\/\//, "").replace(/\/$/, "");
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: "posts", label: "Posts", count: p.posts },
+    ...(p.storeSlug ? [{ key: "store" as const, label: "Store" }] : []),
     { key: "media", label: "Media" },
     { key: "communities", label: "Communities", count: p.communities },
     ...(p.isMe ? [{ key: "saved" as const, label: "Saved" }] : []),
@@ -165,9 +167,10 @@ export default function ProfilePage() {
             ))}
           </div>
           {tab === "posts" && <ProfilePosts username={username} />}
+          {tab === "store" && p.storeSlug && <ProfileStore slug={p.storeSlug} isMe={p.isMe} />}
           {tab === "media" && <MediaGrid username={username} />}
           {tab === "communities" && <ProfileCommunities username={username} />}
-          {tab === "saved" && p.isMe && <SavedPosts />}
+          {tab === "saved" && p.isMe && <Saved />}
         </>
       )}
       <ReportDialog target={reporting ? { type: "user", id: p.username, label: `@${p.username}` } : null} onClose={() => setReporting(false)} />
@@ -190,6 +193,36 @@ function ProfilePosts({ username }: { username: string }) {
     [username],
   );
   return <Feed load={load} empty={<EmptyState title="No posts yet" />} />;
+}
+
+function ProfileStore({ slug, isMe }: { slug: string; isMe: boolean }) {
+  const load = useCallback(async (cursor?: string) => (await api.GET("/v1/stores/{slug}/products", { params: { path: { slug }, query: { cursor } } })).data, [slug]);
+  return (
+    <div className="flex flex-col gap-4">
+      <Link href={`/s/${slug}`} className="flex items-center justify-between rounded-card border border-stroke bg-card px-4 py-3 text-sm hover:border-gold">
+        <span className="flex items-center gap-2 font-semibold text-heading"><Icon d={icons.store} size={18} className="text-gold-text" /> {isMe ? "Manage and view your store" : "Visit the full store"}</span>
+        <Icon d={icons.right} size={16} className="text-muted" />
+      </Link>
+      <ProductGrid load={load} showStore={false} empty={<EmptyState title="No products yet" />} />
+    </div>
+  );
+}
+
+function Saved() {
+  const [kind, setKind] = useState<"posts" | "products">("posts");
+  const productLoad = useCallback(async (cursor?: string) => (await api.GET("/v1/me/saved-products", { params: { query: { cursor } } })).data, []);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex gap-2">
+        {(["posts", "products"] as const).map((k) => (
+          <button key={k} onClick={() => setKind(k)} className={`rounded-full border px-4 py-1.5 text-sm capitalize ${kind === k ? "border-heading bg-heading text-bg" : "border-stroke bg-field"}`}>{k}</button>
+        ))}
+      </div>
+      {kind === "posts" ? <SavedPosts /> : (
+        <ProductGrid load={productLoad} empty={<EmptyState title="No saved products">Tap Save on anything in the Shop to keep it here. Only you can see your saved items.</EmptyState>} />
+      )}
+    </div>
+  );
 }
 
 function SavedPosts() {

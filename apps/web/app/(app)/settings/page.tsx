@@ -1,8 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { Avatar, Button, Card, PageTitle, Spinner } from "@/components/ui";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Icon, icons } from "@/components/icons";
+import { InstallApp } from "@/components/install-app";
+import { Modal } from "@/components/modal";
+import { Alert, Avatar, Button, Card, inputClass, PageTitle, Spinner } from "@/components/ui";
 import { type User } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { ThemePicker } from "@/components/theme";
@@ -32,6 +36,22 @@ function SettingsForm({ user }: { user: User }) {
         <Button variant="gold" size="sm" onClick={() => router.push("/profile/edit")}>EDIT PROFILE</Button>
       </Card>
 
+      {(user.storeSlug || user.isAdult) && (
+        <Link href={user.storeSlug ? "/store" : "/store/new"} className="flex items-center gap-4 rounded-card border border-stroke bg-card p-5 hover:border-gold">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-tint text-gold-text"><Icon d={icons.store} size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-heading font-semibold text-heading">{user.storeSlug ? "Your store" : "Open a store"}</span>
+            <span className="block text-sm text-muted">{user.storeSlug ? "Add products, edit details, pause or reopen." : "Sell what you make to the Mirror community."}</span>
+          </span>
+          <Icon d={icons.right} size={18} className="text-muted" />
+        </Link>
+      )}
+
+      <Card className="flex flex-col gap-3 p-6">
+        <h2 className="font-heading text-lg font-semibold text-heading">Get the app</h2>
+        <InstallApp />
+      </Card>
+
       <Card className="flex flex-col gap-3 p-6">
         <h2 className="font-heading text-lg font-semibold text-heading">Appearance</h2>
         <ThemePicker />
@@ -46,6 +66,64 @@ function SettingsForm({ user }: { user: User }) {
         <p className="text-muted">Selling and offering services arrive with stores in the next release.</p>
         <Button variant="outline" className="mt-3 self-start" onClick={async () => { await signOut(); router.push("/"); }}>Sign out</Button>
       </Card>
+
+      <Card className="flex flex-col gap-2 p-6 text-sm">
+        <h2 className="font-heading text-lg font-semibold text-heading">About Mirror</h2>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link href="/terms" className="text-gold-text hover:underline">Terms</Link>
+          <Link href="/guidelines" className="text-gold-text hover:underline">Community Guidelines</Link>
+          <Link href="/privacy" className="text-gold-text hover:underline">Privacy Policy</Link>
+        </div>
+      </Card>
+
+      <DeleteAccount username={user.username} />
     </div>
+  );
+}
+
+function DeleteAccount({ username }: { username: string }) {
+  const { setUser } = useSession();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const matches = confirm.trim().replace(/^@/, "").toLowerCase() === username.toLowerCase();
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await fetch("/api/account", { method: "DELETE", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirm }) }).catch(() => null);
+    setBusy(false);
+    if (!res || !res.ok) {
+      const body = await res?.json().catch(() => null);
+      return setError(body?.message ?? "Couldn't delete your account. Check your connection and try again.");
+    }
+    setUser(null);
+    router.replace("/?deleted=1");
+  };
+
+  return (
+    <Card className="flex flex-col gap-3 border-error/40 p-6 text-sm">
+      <h2 className="font-heading text-lg font-semibold text-error">Delete account</h2>
+      <p className="text-muted">Permanently delete your account, profile, posts, photos, comments and saved posts. This can&apos;t be undone.</p>
+      <Button variant="danger" className="self-start" onClick={() => setOpen(true)}>Delete account…</Button>
+      {open && (
+        <Modal title="Delete your account?" onClose={() => { setOpen(false); setConfirm(""); setError(null); }}>
+          <div className="flex flex-col gap-4 text-sm">
+            <p>This permanently deletes <b>@{username}</b> and everything you&apos;ve posted. Other people&apos;s quotes of your posts will show &ldquo;no longer available&rdquo;. You can&apos;t undo this.</p>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold tracking-wide">TYPE YOUR USERNAME TO CONFIRM</span>
+              <input className={inputClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={username} autoCapitalize="none" autoComplete="off" />
+            </label>
+            {error && <Alert>{error}</Alert>}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="danger" onClick={remove} disabled={!matches || busy}>{busy ? "Deleting…" : "Delete my account"}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </Card>
   );
 }

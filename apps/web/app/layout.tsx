@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { AppSetup } from "@/components/install-app";
 import { themeScript } from "@/components/theme";
 import { SessionProvider } from "@/lib/session";
 import "./globals.css";
@@ -12,6 +13,10 @@ const roboto = localFont({ src: "./fonts/roboto-latin-wght-normal.woff2", weight
 export const metadata: Metadata = {
   title: { default: "Mirror", template: "%s · Mirror" },
   description: "Fashion, culture and lifestyle: communities, creators and independent designers.",
+  applicationName: "Mirror",
+  appleWebApp: { capable: true, title: "Mirror", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -27,6 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen antialiased">
+        <AppSetup />
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>

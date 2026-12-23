@@ -386,7 +386,14 @@ export default function LandingPage() {
             </ul>
           </div>
         </div>
-        <p className="mx-auto max-w-6xl pt-6 text-xs text-white/40">© 2026 Mirror. Made in Lagos.</p>
+        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 pt-6 text-xs text-white/40">
+          <p>© 2026 Mirror. Made in Lagos.</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-5">
+            <Link href="/terms" className="hover:text-gold">Terms</Link>
+            <Link href="/guidelines" className="hover:text-gold">Community Guidelines</Link>
+            <Link href="/privacy" className="hover:text-gold">Privacy</Link>
+          </nav>
+        </div>
       </footer>
     </div>
   );

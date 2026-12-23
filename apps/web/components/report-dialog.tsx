@@ -14,7 +14,7 @@ const reasons = [
   ["other", "Something else"],
 ] as const;
 
-type Target = { type: "post" | "comment" | "user"; id: string; label: string };
+type Target = { type: "post" | "comment" | "user" | "product" | "product_comment"; id: string; label: string };
 
 export function ReportDialog({ target, onClose }: { target: Target | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
