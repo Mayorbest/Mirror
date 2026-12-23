@@ -23,7 +23,7 @@ Use the non-pooled URL (`DATABASE_URL_UNPOOLED` in Vercel's env list) for migrat
 No `make` on your PC? Use Neon's **SQL Editor** instead:
 
 - New, empty database: paste `infra/neon-setup.sql` and click Run (it wipes the database first).
-- Existing database: run each `infra/neon-update-00N.sql` you haven't run yet, in order, once each. `SELECT version FROM schema_migrations;` tells you the last one run (6 = stores).
+- Existing database: run each `infra/neon-update-00N.sql` you haven't run yet, in order, once each. `SELECT version FROM schema_migrations;` tells you the last one run (6 = stores, 7 = sizing).
 
 ## 3. Images (Vercel Blob)
 

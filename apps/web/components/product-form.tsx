@@ -3,9 +3,16 @@
 import { useRef, useState } from "react";
 import { Icon, icons } from "./icons";
 import { Alert, Button, Card, Field, inputClass } from "./ui";
-import { CATEGORIES, errorMessage, uploadImage, type Product, type ProductCategory, type ProductInput } from "@/lib/api";
+import {
+  CATEGORIES, errorMessage, MEASUREMENTS, SIZE_TYPES, sizeTypeInfo, uploadImage,
+  type Product, type ProductCategory, type ProductInput, type ProductMeasurement, type ProductSizeType,
+} from "@/lib/api";
 
-const QUICK_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "UK 8", "UK 10", "UK 12", "UK 14", "UK 16", "One size"];
+/** A size row in the form. Prices and stock are kept as typed text until saving. */
+type Row = { label: string; price: string; stock: string };
+
+const digits = (s: string) => s.replace(/\D/g, "");
+const toNaira = (s: string) => Number(s.replace(/[,\s₦]/g, ""));
 
 /** Listing a product and editing it use the same form. */
 export function ProductForm({ product, onSave, saveLabel }: {
@@ -13,14 +20,23 @@ export function ProductForm({ product, onSave, saveLabel }: {
   onSave: (input: ProductInput) => Promise<string | null>; // returns an error message, or null when saved
   saveLabel: string;
 }) {
+  const basePrice = product ? product.priceKobo / 100 : 0;
   const [title, setTitle] = useState(product?.title ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
-  const [price, setPrice] = useState(product ? String(product.priceKobo / 100) : "");
+  const [price, setPrice] = useState(product ? String(basePrice) : "");
   const [category, setCategory] = useState<ProductCategory | "">(product?.category ?? "");
-  const [sizes, setSizes] = useState<string[]>(product?.sizes ?? []);
-  const [sizeText, setSizeText] = useState("");
+  const [sizeType, setSizeType] = useState<ProductSizeType>(product?.sizeType ?? "none");
+  const [rows, setRows] = useState<Row[]>(
+    (product?.options ?? []).map((o) => ({
+      label: o.label,
+      price: o.priceKobo / 100 === basePrice ? "" : String(o.priceKobo / 100),
+      stock: o.stock != null ? String(o.stock) : "1",
+    })),
+  );
+  const [custom, setCustom] = useState("");
+  const [measurements, setMeasurements] = useState<ProductMeasurement[]>(product?.measurements ?? []);
   const [madeToOrder, setMadeToOrder] = useState(product?.madeToOrder ?? false);
-  const [stock, setStock] = useState(product?.stock != null ? String(product.stock) : "1");
+  const [stock, setStock] = useState(product?.stock != null && !(product.options.length > 0) ? String(product.stock) : "1");
   const [days, setDays] = useState(String(product?.deliveryDays ?? 3));
   const [images, setImages] = useState<string[]>(product?.images ?? []);
   const [visible, setVisible] = useState(product?.visible ?? true);
@@ -29,6 +45,10 @@ export function ProductForm({ product, onSave, saveLabel }: {
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const info = sizeTypeInfo(sizeType);
+  const hasOptions = info.options;
+
+  // ---- photos
   const addPhotos = async (files: FileList | null) => {
     if (!files?.length) return;
     const room = 8 - images.length;
@@ -53,28 +73,68 @@ export function ProductForm({ product, onSave, saveLabel }: {
     [y[i], y[j]] = [y[j], y[i]];
     return y;
   });
-  const toggleSize = (s: string) => setSizes((x) => (x.some((y) => y.toLowerCase() === s.toLowerCase()) ? x.filter((y) => y.toLowerCase() !== s.toLowerCase()) : [...x, s].slice(0, 20)));
-  const addTyped = () => {
-    const parts = sizeText.split(",").map((s) => s.trim()).filter(Boolean);
-    parts.forEach((p) => { if (!sizes.some((y) => y.toLowerCase() === p.toLowerCase())) toggleSize(p.slice(0, 20)); });
-    setSizeText("");
-  };
 
-  const naira = Number(price.replace(/[,\s₦]/g, ""));
-  const ready = title.trim().length >= 2 && naira >= 100 && category !== "" && images.length > 0 && uploading === 0;
+  // ---- sizes
+  const has = (label: string) => rows.some((r) => r.label.toLowerCase() === label.toLowerCase());
+  const toggle = (label: string) =>
+    setRows((x) => (has(label) ? x.filter((r) => r.label.toLowerCase() !== label.toLowerCase()) : [...x, { label, price: "", stock: "1" }].slice(0, 30)));
+  const addCustom = () => {
+    custom.split(",").map((s) => s.trim().slice(0, 20)).filter(Boolean).forEach((l) => { if (!has(l)) toggle(l); });
+    setCustom("");
+  };
+  const setRow = (i: number, patch: Partial<Row>) => setRows((x) => x.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const pickType = (k: ProductSizeType) => {
+    if (k !== sizeType) setRows([]);
+    setSizeType(k);
+    if (k === "measure") setMadeToOrder(true);
+  };
+  const pickCategory = (c: ProductCategory) => {
+    setCategory(c);
+    // Sensible starting point; the seller can change it.
+    if (sizeType === "none" && rows.length === 0) {
+      const guess: Partial<Record<ProductCategory, ProductSizeType>> = { fragrance: "volume", shoes: "shoe", clothing: "letter" };
+      if (guess[c]) setSizeType(guess[c]!);
+    }
+  };
+  const toggleMeasurement = (m: ProductMeasurement) =>
+    setMeasurements((x) => (x.includes(m) ? x.filter((y) => y !== m) : [...x, m]));
+
+  // ---- save
+  const naira = toNaira(price);
+  const ready = title.trim().length >= 2 && naira >= 100 && category !== "" && images.length > 0 && uploading === 0
+    && (!hasOptions || rows.length > 0) && (sizeType !== "measure" || measurements.length > 0);
 
   const save = async () => {
     setError(null);
     if (!Number.isInteger(naira)) return setError("Prices are in whole naira.");
+    const bad = rows.find((r) => r.price && !Number.isInteger(toNaira(r.price)));
+    if (bad) return setError(`The price for ${bad.label} must be in whole naira.`);
     setSaving(true);
     const msg = await onSave({
-      title, description: description.trim() || null, priceKobo: naira * 100, category: category as ProductCategory,
-      sizes, madeToOrder, stock: madeToOrder ? null : Math.max(0, parseInt(stock || "0", 10) || 0),
-      deliveryDays: Math.min(60, Math.max(1, parseInt(days || "3", 10) || 3)), images, visible,
+      title,
+      description: description.trim() || null,
+      priceKobo: naira * 100,
+      category: category as ProductCategory,
+      sizeType,
+      options: hasOptions
+        ? rows.map((r) => ({
+            label: r.label,
+            priceKobo: r.price ? toNaira(r.price) * 100 : null,
+            stock: madeToOrder ? null : parseInt(r.stock || "0", 10) || 0,
+          }))
+        : [],
+      measurements: madeToOrder ? measurements : [],
+      madeToOrder,
+      stock: madeToOrder || hasOptions ? null : Math.max(0, parseInt(stock || "0", 10) || 0),
+      deliveryDays: Math.min(60, Math.max(1, parseInt(days || "3", 10) || 3)),
+      images,
+      visible,
     });
     setSaving(false);
     if (msg) setError(msg);
   };
+
+  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? "border-heading bg-heading text-bg" : "border-stroke bg-field hover:border-gold"}`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -116,16 +176,21 @@ export function ProductForm({ product, onSave, saveLabel }: {
           <input className={inputClass} value={title} maxLength={100} placeholder="Adire wrap dress" onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="PRICE (₦)">
+          <Field label="PRICE (₦)" hint={hasOptions ? "Sizes cost this unless you set their own price." : undefined}>
             <input className={inputClass} inputMode="numeric" value={price} placeholder="25000" onChange={(e) => setPrice(e.target.value.replace(/[^\d,]/g, ""))} />
           </Field>
           <Field label="CATEGORY">
-            <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as ProductCategory)}>
+            <select className={inputClass} value={category} onChange={(e) => pickCategory(e.target.value as ProductCategory)}>
               <option value="" disabled>Choose one</option>
               {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
             </select>
           </Field>
         </div>
+        {category === "fragrance" && (
+          <Alert tone="info">
+            <b>Fragrances must be genuine.</b> Samples poured from a real bottle (decants) are fine if you say so in the name. Copies sold under a designer&apos;s name are not allowed. Perfume can&apos;t go by air with most couriers, so allow for road delivery.
+          </Alert>
+        )}
         <Field label="DESCRIPTION" hint="Fabric, fit, care, what's included. Buyers ask fewer questions when this is clear.">
           <textarea className={`${inputClass} py-2`} rows={5} maxLength={3000} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
@@ -133,34 +198,79 @@ export function ProductForm({ product, onSave, saveLabel }: {
 
       <Card className="flex flex-col gap-4 p-5">
         <h2 className="font-heading text-lg font-semibold text-heading">Sizes</h2>
-        <div className="flex flex-wrap gap-2">
-          {QUICK_SIZES.map((s) => {
-            const on = sizes.some((y) => y.toLowerCase() === s.toLowerCase());
-            return <button key={s} onClick={() => toggleSize(s)} className={`rounded-full border px-3 py-1.5 text-sm ${on ? "border-heading bg-heading text-bg" : "border-stroke bg-field hover:border-gold"}`}>{s}</button>;
-          })}
-          {sizes.filter((s) => !QUICK_SIZES.some((q) => q.toLowerCase() === s.toLowerCase())).map((s) => (
-            <button key={s} onClick={() => toggleSize(s)} className="flex items-center gap-1 rounded-full border border-heading bg-heading px-3 py-1.5 text-sm text-bg">{s} <Icon d={icons.close} size={12} /></button>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="How is it sized?">
+          {SIZE_TYPES.map((t) => (
+            <button key={t.key} role="radio" aria-checked={sizeType === t.key} onClick={() => pickType(t.key)}
+              className={`flex flex-col items-start rounded-lg border p-3 text-left ${sizeType === t.key ? "border-heading bg-heading text-bg" : "border-stroke bg-field hover:border-gold"}`}>
+              <span className="text-sm font-semibold">{t.label}</span>
+              <span className={`text-[11px] leading-tight ${sizeType === t.key ? "text-bg/80" : "text-muted"}`}>{t.hint}</span>
+            </button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <input className={inputClass} value={sizeText} maxLength={60} placeholder="Other sizes, e.g. EU 42, Custom" onChange={(e) => setSizeText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} />
-          <Button variant="outline" onClick={addTyped} disabled={!sizeText.trim()}>Add</Button>
-        </div>
-        <p className="text-xs text-muted">Leave empty if sizes don&apos;t apply.</p>
+
+        {hasOptions && (
+          <>
+            {info.presets?.map((row, ri) => (
+              <div key={ri} className="flex flex-col gap-1.5">
+                {sizeType === "length" && <p className="text-xs font-bold tracking-wide text-muted">{ri === 0 ? "GOWN LENGTHS" : "WIG / HAIR LENGTHS"}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {row.map((s) => <button key={s} onClick={() => toggle(s)} className={chip(has(s))}>{s}</button>)}
+                </div>
+              </div>
+            ))}
+            <div className="flex gap-2">
+              <input className={inputClass} value={custom} maxLength={80} placeholder={sizeType === "volume" ? "Other sizes, e.g. 15ml" : "Other sizes, e.g. 4XL, 64\""} onChange={(e) => setCustom(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
+              <Button variant="outline" onClick={addCustom} disabled={!custom.trim()}>Add</Button>
+            </div>
+
+            {rows.length > 0 && (
+              <div className="overflow-hidden rounded-lg border border-stroke">
+                <div className="grid grid-cols-[1fr_7rem_5rem_2.5rem] gap-2 bg-bg px-3 py-2 text-[11px] font-bold tracking-wide text-muted">
+                  <span>SIZE</span><span>PRICE (₦)</span><span>{madeToOrder ? "" : "IN STOCK"}</span><span />
+                </div>
+                {rows.map((r, i) => (
+                  <div key={r.label} className="grid grid-cols-[1fr_7rem_5rem_2.5rem] items-center gap-2 border-t border-stroke px-3 py-2">
+                    <span className="truncate text-sm font-semibold">{r.label}</span>
+                    <input aria-label={`Price for ${r.label}`} className={`${inputClass} h-9 px-2`} inputMode="numeric" value={r.price} placeholder={price || "Same"} onChange={(e) => setRow(i, { price: e.target.value.replace(/[^\d,]/g, "") })} />
+                    {madeToOrder ? <span /> : (
+                      <input aria-label={`Stock for ${r.label}`} className={`${inputClass} h-9 px-2`} inputMode="numeric" value={r.stock} onChange={(e) => setRow(i, { stock: digits(e.target.value) })} />
+                    )}
+                    <button onClick={() => toggle(r.label)} aria-label={`Remove ${r.label}`} className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-error"><Icon d={icons.close} size={14} /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-muted">Leave a price empty to use the main price. {sizeType === "volume" ? "Bigger bottles usually cost more, so set each one." : ""}</p>
+          </>
+        )}
       </Card>
 
       <Card className="flex flex-col gap-4 p-5">
         <h2 className="font-heading text-lg font-semibold text-heading">Stock and delivery</h2>
-        <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1 accent-navy" checked={!madeToOrder} onChange={() => setMadeToOrder(false)} /> <span><b>Ready to ship.</b> I have it in stock.</span></label>
-        {!madeToOrder && (
+        {sizeType !== "measure" && (
+          <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1 accent-navy" checked={!madeToOrder} onChange={() => setMadeToOrder(false)} /> <span><b>Ready to ship.</b> I have it in stock.</span></label>
+        )}
+        {!madeToOrder && !hasOptions && (
           <Field label="HOW MANY IN STOCK" hint="Set 0 to show it as sold out.">
-            <input className={`${inputClass} max-w-40`} inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))} />
+            <input className={`${inputClass} max-w-40`} inputMode="numeric" value={stock} onChange={(e) => setStock(digits(e.target.value))} />
           </Field>
         )}
+        {!madeToOrder && hasOptions && <p className="-mt-2 pl-6 text-xs text-muted">Stock is set per size above.</p>}
         <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1 accent-navy" checked={madeToOrder} onChange={() => setMadeToOrder(true)} /> <span><b>Made to order.</b> I make it after someone orders.</span></label>
+
+        {madeToOrder && (
+          <div className="flex flex-col gap-2 rounded-lg bg-bg p-3">
+            <p className="text-sm font-semibold text-heading">{sizeType === "measure" ? "Which measurements do you need?" : "Ask buyers for measurements? (optional)"}</p>
+            <p className="text-xs text-muted">Buyers fill these in at checkout, and they&apos;re saved with the order.</p>
+            <div className="flex flex-wrap gap-2">
+              {MEASUREMENTS.map((m) => <button key={m.key} onClick={() => toggleMeasurement(m.key)} className={chip(measurements.includes(m.key))}>{m.label}</button>)}
+            </div>
+          </div>
+        )}
+
         <Field label={madeToOrder ? "DAYS TO MAKE AND DELIVER" : "DAYS TO DELIVER"}>
-          <input className={`${inputClass} max-w-40`} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} />
+          <input className={`${inputClass} max-w-40`} inputMode="numeric" value={days} onChange={(e) => setDays(digits(e.target.value))} />
         </Field>
       </Card>
 

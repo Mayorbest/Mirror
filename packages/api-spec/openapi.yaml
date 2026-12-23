@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -1158,7 +1158,33 @@ components:
 
     ProductCategory:
       type: string
-      enum: [clothing, shoes, bags, accessories, jewellery, beauty, hair, fabrics, home, art, other]
+      enum: [clothing, shoes, bags, accessories, jewellery, beauty, fragrance, hair, fabrics, home, art, other]
+
+    ProductSizeType:
+      type: string
+      description: "none · one_size · letter (S–XXL) · uk (dress sizes) · length (inches) · shoe (EU) · volume (ml) · measure (made to the buyer's measurements)"
+      enum: [none, one_size, letter, uk, length, shoe, volume, measure]
+
+    ProductMeasurement:
+      type: string
+      enum: [bust, waist, hips, shoulder, sleeve, height, length, inseam, neck, head]
+
+    ProductOption:
+      type: object
+      required: [id, label, priceKobo]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        priceKobo: { type: integer, format: int64, description: What this option costs. }
+        stock: { type: integer, nullable: true, description: Null when made to order. }
+
+    ProductOptionInput:
+      type: object
+      required: [label]
+      properties:
+        label: { type: string, maxLength: 20 }
+        priceKobo: { type: integer, format: int64, nullable: true, description: "Leave empty to use the product's price." }
+        stock: { type: integer, nullable: true, minimum: 0 }
 
     StoreRef:
       type: object
@@ -1172,16 +1198,20 @@ components:
 
     Product:
       type: object
-      required: [id, title, priceKobo, category, sizes, madeToOrder, deliveryDays, images, visible, saveCount, commentCount, store, isMine, canModerate, savedByMe, notifyMe, createdAt, updatedAt]
+      required: [id, title, priceKobo, category, sizeType, options, measurements, minPriceKobo, maxPriceKobo, madeToOrder, deliveryDays, images, visible, saveCount, commentCount, store, isMine, canModerate, savedByMe, notifyMe, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
         description: { type: string, nullable: true }
         priceKobo: { type: integer, format: int64, description: "Price in kobo (₦1 = 100 kobo)." }
         category: { $ref: "#/components/schemas/ProductCategory" }
-        sizes: { type: array, items: { type: string } }
+        sizeType: { $ref: "#/components/schemas/ProductSizeType" }
+        options: { type: array, items: { $ref: "#/components/schemas/ProductOption" } }
+        measurements: { type: array, items: { $ref: "#/components/schemas/ProductMeasurement" }, description: What a made-to-order seller needs from the buyer. }
+        minPriceKobo: { type: integer, format: int64 }
+        maxPriceKobo: { type: integer, format: int64 }
         madeToOrder: { type: boolean }
-        stock: { type: integer, nullable: true, description: "Null when made to order. 0 means sold out." }
+        stock: { type: integer, nullable: true, description: "Null when made to order. 0 means sold out. With options, their total." }
         deliveryDays: { type: integer }
         images: { type: array, items: { type: string } }
         visible: { type: boolean }
@@ -1197,15 +1227,17 @@ components:
 
     ProductInput:
       type: object
-      required: [title, priceKobo, category, sizes, madeToOrder, deliveryDays, images, visible]
+      required: [title, priceKobo, category, sizeType, options, measurements, madeToOrder, deliveryDays, images, visible]
       properties:
         title: { type: string, minLength: 2, maxLength: 100 }
         description: { type: string, nullable: true, maxLength: 3000 }
         priceKobo: { type: integer, format: int64, minimum: 10000 }
         category: { $ref: "#/components/schemas/ProductCategory" }
-        sizes: { type: array, maxItems: 20, items: { type: string, maxLength: 20 } }
+        sizeType: { $ref: "#/components/schemas/ProductSizeType" }
+        options: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/ProductOptionInput" } }
+        measurements: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/ProductMeasurement" } }
         madeToOrder: { type: boolean }
-        stock: { type: integer, nullable: true, minimum: 0 }
+        stock: { type: integer, nullable: true, minimum: 0, description: "Ignored when there are options (their stock is used)." }
         deliveryDays: { type: integer, minimum: 1, maximum: 60 }
         images: { type: array, minItems: 1, maxItems: 8, items: { type: string } }
         visible: { type: boolean }

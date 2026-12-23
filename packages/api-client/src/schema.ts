@@ -1359,7 +1359,35 @@ export interface components {
             nextCursor?: string | null;
         };
         /** @enum {string} */
-        ProductCategory: "clothing" | "shoes" | "bags" | "accessories" | "jewellery" | "beauty" | "hair" | "fabrics" | "home" | "art" | "other";
+        ProductCategory: "clothing" | "shoes" | "bags" | "accessories" | "jewellery" | "beauty" | "fragrance" | "hair" | "fabrics" | "home" | "art" | "other";
+        /**
+         * @description none · one_size · letter (S–XXL) · uk (dress sizes) · length (inches) · shoe (EU) · volume (ml) · measure (made to the buyer's measurements)
+         * @enum {string}
+         */
+        ProductSizeType: "none" | "one_size" | "letter" | "uk" | "length" | "shoe" | "volume" | "measure";
+        /** @enum {string} */
+        ProductMeasurement: "bust" | "waist" | "hips" | "shoulder" | "sleeve" | "height" | "length" | "inseam" | "neck" | "head";
+        ProductOption: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            /**
+             * Format: int64
+             * @description What this option costs.
+             */
+            priceKobo: number;
+            /** @description Null when made to order. */
+            stock?: number | null;
+        };
+        ProductOptionInput: {
+            label: string;
+            /**
+             * Format: int64
+             * @description Leave empty to use the product's price.
+             */
+            priceKobo?: number | null;
+            stock?: number | null;
+        };
         StoreRef: {
             slug: string;
             name: string;
@@ -1379,9 +1407,16 @@ export interface components {
              */
             priceKobo: number;
             category: components["schemas"]["ProductCategory"];
-            sizes: string[];
+            sizeType: components["schemas"]["ProductSizeType"];
+            options: components["schemas"]["ProductOption"][];
+            /** @description What a made-to-order seller needs from the buyer. */
+            measurements: components["schemas"]["ProductMeasurement"][];
+            /** Format: int64 */
+            minPriceKobo: number;
+            /** Format: int64 */
+            maxPriceKobo: number;
             madeToOrder: boolean;
-            /** @description Null when made to order. 0 means sold out. */
+            /** @description Null when made to order. 0 means sold out. With options, their total. */
             stock?: number | null;
             deliveryDays: number;
             images: string[];
@@ -1404,8 +1439,11 @@ export interface components {
             /** Format: int64 */
             priceKobo: number;
             category: components["schemas"]["ProductCategory"];
-            sizes: string[];
+            sizeType: components["schemas"]["ProductSizeType"];
+            options: components["schemas"]["ProductOptionInput"][];
+            measurements: components["schemas"]["ProductMeasurement"][];
             madeToOrder: boolean;
+            /** @description Ignored when there are options (their stock is used). */
             stock?: number | null;
             deliveryDays: number;
             images: string[];

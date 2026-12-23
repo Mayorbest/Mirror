@@ -8,7 +8,7 @@ import { Lightbox } from "@/components/lightbox";
 import { ReportDialog } from "@/components/report-dialog";
 import { StoreLogo } from "@/components/shop";
 import { Alert, Avatar, Button, Card, EmptyState, inputClass, Spinner } from "@/components/ui";
-import { api, categoryLabel, errorMessage, naira, stockLabel, timeAgo, type Product, type ProductComment, type Store } from "@/lib/api";
+import { api, categoryLabel, errorMessage, measurementLabel, naira, priceLabel, stockLabel, timeAgo, type Product, type ProductComment, type Store } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 type ReportTarget = { type: "product" | "product_comment"; id: string; label: string } | null;
@@ -34,10 +34,11 @@ export default function ProductPage() {
   }, [id, user]);
 
   if (p === undefined) return <Spinner />;
+  const chosen = p?.options.find((o) => o.id === size) ?? null;
   if (p === null) return <EmptyState title="Product not found">It may have been sold, hidden or removed. <Link href="/shop" className="text-gold-text underline">Back to the Shop</Link>.</EmptyState>;
 
-  const soldOut = !p.madeToOrder && p.stock === 0;
-  const label = stockLabel(p);
+  const soldOut = !p.madeToOrder && (chosen ? chosen.stock === 0 : p.stock === 0);
+  const label = chosen ? stockLabel({ madeToOrder: p.madeToOrder, stock: chosen.stock ?? null }) : stockLabel(p);
   const needLogin = () => router.push(`/login?next=/product/${p.id}`);
 
   const setSave = async (saved: boolean, notify: boolean) => {
@@ -99,19 +100,35 @@ export default function ProductPage() {
             <Link href={`/shop?category=${p.category}`} className="text-xs font-bold tracking-wide text-gold-text uppercase">{categoryLabel(p.category)}</Link>
             <h1 className="mt-1 font-heading text-2xl font-semibold text-heading md:text-3xl">{p.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-3">
-              <p className="font-heading text-2xl font-semibold text-heading">{naira(p.priceKobo)}</p>
+              <p className="font-heading text-2xl font-semibold text-heading">{chosen ? naira(chosen.priceKobo) : priceLabel(p)}</p>
               {label && <span className={`rounded-full px-3 py-1 text-xs font-bold ${soldOut ? "bg-ink text-bg" : "bg-gold-tint text-gold-text"}`}>{label}</span>}
             </div>
           </div>
 
-          {p.sizes.length > 0 && (
+          {p.options.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-xs font-bold tracking-wide">SIZES</p>
+              <p className="text-xs font-bold tracking-wide">{p.sizeType === "volume" ? "BOTTLE SIZE" : p.sizeType === "length" ? "LENGTH" : "SIZE"}{chosen ? `: ${chosen.label}` : ""}</p>
               <div className="flex flex-wrap gap-2">
-                {p.sizes.map((s) => (
-                  <button key={s} onClick={() => setSize(size === s ? null : s)} className={`min-h-10 min-w-12 rounded-lg border px-3 text-sm ${size === s ? "border-heading bg-heading text-bg" : "border-stroke bg-field hover:border-gold"}`}>{s}</button>
-                ))}
+                {p.options.map((o) => {
+                  const out = !p.madeToOrder && o.stock === 0;
+                  const differs = p.minPriceKobo !== p.maxPriceKobo;
+                  return (
+                    <button key={o.id} disabled={out} onClick={() => setSize(size === o.id ? null : o.id)} aria-pressed={size === o.id}
+                      className={`flex min-h-10 min-w-12 flex-col items-center justify-center rounded-lg border px-3 py-1 text-sm ${size === o.id ? "border-heading bg-heading text-bg" : out ? "border-stroke bg-field text-muted line-through opacity-60" : "border-stroke bg-field hover:border-gold"}`}>
+                      <span>{o.label}</span>
+                      {differs && !out && <span className={`text-[11px] ${size === o.id ? "text-bg/80" : "text-muted"}`}>{naira(o.priceKobo)}</span>}
+                      {out && <span className="text-[10px] no-underline">sold out</span>}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
+          )}
+          {p.sizeType === "one_size" && <p className="text-sm text-muted">One size</p>}
+          {p.madeToOrder && p.measurements.length > 0 && (
+            <div className="rounded-lg bg-bg p-3 text-sm">
+              <p className="font-semibold text-heading">{p.sizeType === "measure" ? "Made to your measurements" : "Can be made to your measurements"}</p>
+              <p className="text-muted">You&apos;ll enter these at checkout: {p.measurements.map(measurementLabel).join(", ")}.</p>
             </div>
           )}
 

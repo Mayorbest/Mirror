@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Icon, icons } from "./icons";
 import { Button, EmptyState, Spinner } from "./ui";
-import { coverGradient, naira, stockLabel, type Product, type Store } from "@/lib/api";
+import { coverGradient, priceLabel, stockLabel, type Product, type Store } from "@/lib/api";
 
 /** Communities | Shop switch at the top of Explore and the Shop. */
 export function ExploreTabs() {
@@ -61,7 +61,7 @@ export function ProductCard({ p, showStore = true }: { p: Product; showStore?: b
       </div>
       <div className="min-w-0 px-0.5">
         <p className="truncate text-sm font-medium text-ink">{p.title}</p>
-        <p className="font-heading text-base font-semibold text-heading">{naira(p.priceKobo)}</p>
+        <p className="font-heading text-base font-semibold text-heading">{priceLabel(p)}</p>
         {showStore && <p className="truncate text-xs text-muted">{p.store.name}</p>}
       </div>
     </Link>

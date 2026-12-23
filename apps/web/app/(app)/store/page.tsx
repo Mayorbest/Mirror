@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 import { Icon, icons } from "@/components/icons";
 import { StoreLogo } from "@/components/shop";
 import { Alert, Button, Card, EmptyState, Kicker, PageTitle, Spinner } from "@/components/ui";
-import { api, errorMessage, naira, stockLabel, type Product, type ProductInput, type Store } from "@/lib/api";
+import { api, errorMessage, priceLabel, stockLabel, type Product, type ProductInput, type Store } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 const toInput = (p: Product): ProductInput => ({
-  title: p.title, description: p.description ?? null, priceKobo: p.priceKobo, category: p.category, sizes: p.sizes,
+  title: p.title, description: p.description ?? null, priceKobo: p.priceKobo, category: p.category,
+  sizeType: p.sizeType, measurements: p.measurements,
+  options: p.options.map((o) => ({ label: o.label, priceKobo: o.priceKobo === p.priceKobo ? null : o.priceKobo, stock: o.stock ?? null })),
   madeToOrder: p.madeToOrder, stock: p.stock ?? null, deliveryDays: p.deliveryDays, images: p.images, visible: p.visible,
 });
 
@@ -117,7 +119,7 @@ export default function StoreDashboard() {
                 </Link>
                 <div className="min-w-0 flex-1">
                   <Link href={`/product/${p.id}`} className="block truncate font-medium text-ink hover:underline">{p.title}</Link>
-                  <p className="text-sm text-heading">{naira(p.priceKobo)} {label && <span className="text-xs text-muted">· {label}</span>}</p>
+                  <p className="text-sm text-heading">{priceLabel(p)} {label && <span className="text-xs text-muted">· {label}</span>}</p>
                   <p className="text-xs text-muted">{p.visible ? "Visible" : "Hidden"} · {p.saveCount} saves · {p.commentCount} questions</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">

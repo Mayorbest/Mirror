@@ -27,6 +27,10 @@ export type StoreInput = Schemas["StoreInput"];
 export type Product = Schemas["Product"];
 export type ProductInput = Schemas["ProductInput"];
 export type ProductCategory = Schemas["ProductCategory"];
+export type ProductSizeType = Schemas["ProductSizeType"];
+export type ProductMeasurement = Schemas["ProductMeasurement"];
+export type ProductOption = Schemas["ProductOption"];
+export type ProductOptionInput = Schemas["ProductOptionInput"];
 export type ProductComment = Schemas["ProductComment"];
 export type AdminStore = Schemas["AdminStore"];
 
@@ -38,12 +42,45 @@ export const CATEGORIES: { key: ProductCategory; label: string }[] = [
   { key: "accessories", label: "Accessories" },
   { key: "jewellery", label: "Jewellery" },
   { key: "beauty", label: "Beauty" },
+  { key: "fragrance", label: "Fragrance" },
   { key: "hair", label: "Hair" },
   { key: "fabrics", label: "Fabrics" },
   { key: "home", label: "Home & lifestyle" },
   { key: "art", label: "Art" },
   { key: "other", label: "Other" },
 ];
+
+/** How a product is sized. `presets` are quick picks in the listing form. */
+export const SIZE_TYPES: { key: ProductSizeType; label: string; hint: string; options: boolean; presets?: string[][] }[] = [
+  { key: "none", label: "No sizes", hint: "Bags, art, home items", options: false },
+  { key: "one_size", label: "One size", hint: "Fits most: caps, scarves, watches", options: false },
+  { key: "letter", label: "S, M, L…", hint: "Tops, shirts, casual wear", options: true, presets: [["XS", "S", "M", "L", "XL", "XXL", "3XL"]] },
+  { key: "uk", label: "UK dress size", hint: "Dresses, skirts, fitted pieces", options: true, presets: [["UK 6", "UK 8", "UK 10", "UK 12", "UK 14", "UK 16", "UK 18", "UK 20", "UK 22"]] },
+  { key: "length", label: "Length (inches)", hint: "Long gowns, abayas, bubu, wigs", options: true, presets: [["50\"", "52\"", "54\"", "56\"", "58\"", "60\"", "62\""], ["10\"", "12\"", "14\"", "16\"", "18\"", "20\"", "22\"", "24\"", "26\"", "28\"", "30\""]] },
+  { key: "shoe", label: "Shoe size (EU)", hint: "Shoes, slippers, sandals", options: true, presets: [["EU 36", "EU 37", "EU 38", "EU 39", "EU 40", "EU 41", "EU 42", "EU 43", "EU 44", "EU 45", "EU 46", "EU 47"]] },
+  { key: "volume", label: "Bottle size (ml)", hint: "Perfumes, oils, body mists", options: true, presets: [["5ml", "10ml", "30ml", "50ml", "75ml", "100ml", "200ml"]] },
+  { key: "measure", label: "Made to measure", hint: "Sewn to the buyer's measurements", options: false },
+];
+export const sizeTypeInfo = (k: string) => SIZE_TYPES.find((x) => x.key === k) ?? SIZE_TYPES[0];
+
+export const MEASUREMENTS: { key: ProductMeasurement; label: string }[] = [
+  { key: "bust", label: "Bust / chest" },
+  { key: "waist", label: "Waist" },
+  { key: "hips", label: "Hips" },
+  { key: "shoulder", label: "Shoulder" },
+  { key: "sleeve", label: "Sleeve length" },
+  { key: "height", label: "Height" },
+  { key: "length", label: "Outfit length" },
+  { key: "inseam", label: "Inseam (trousers)" },
+  { key: "neck", label: "Neck" },
+  { key: "head", label: "Head (caps, wigs)" },
+];
+export const measurementLabel = (k: string) => MEASUREMENTS.find((x) => x.key === k)?.label ?? k;
+
+/** "₦12,500" or "From ₦12,500" when options cost different amounts. */
+export function priceLabel(p: Pick<Product, "minPriceKobo" | "maxPriceKobo">): string {
+  return p.minPriceKobo === p.maxPriceKobo ? naira(p.minPriceKobo) : `From ${naira(p.minPriceKobo)}`;
+}
 
 export const categoryLabel = (c: string) => CATEGORIES.find((x) => x.key === c)?.label ?? c;
 

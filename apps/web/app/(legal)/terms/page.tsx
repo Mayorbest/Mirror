@@ -46,7 +46,7 @@ export default function TermsPage() {
       <ul>
         <li><b>Fees:</b> sellers pay 8% of each sale; founding sellers pay 5% for their first 6 months. Buyers paying from outside Nigeria pay a 3% fee. Freelancers offering creative services pay 10%, and their clients pay 3%.</li>
         <li><b>Buyer protection:</b> your payment is held by Mirror until your order arrives. After the seller marks it delivered, you have 3 days to confirm or report a problem. If you report nothing, the money goes to the seller. If something is wrong, payment stays frozen while our team reviews it, and you may get a refund.</li>
-        <li><b>Sellers</b> must describe items honestly, use their own photos, keep stock up to date, ship what was ordered, and must not sell counterfeit or copied designs, or anything illegal. Each person can have one store.</li>
+        <li><b>Sellers</b> must describe items honestly, use their own photos, keep stock up to date, ship what was ordered, and must not sell counterfeit or copied designs, or anything illegal. Fragrances must be genuine; samples poured from a real bottle must say so. Each person can have one store.</li>
         <li><b>Product questions are public.</b> Don&apos;t share phone numbers, bank details or payment links in them. Mirror can remove listings or suspend stores that break these rules.</li>
         <li>Members aged 15 to 17 can buy or sell only with a guardian&apos;s permission, with payouts going to the guardian&apos;s account.</li>
       </ul>
