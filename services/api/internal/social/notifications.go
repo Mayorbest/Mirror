@@ -14,6 +14,7 @@ type Notification struct {
 	Actor     *ProfileSummary `json:"actor"`
 	PostID    *string         `json:"postId"`
 	ProductID *string         `json:"productId"`
+	OrderID   *string         `json:"orderId"`
 	Community *CommunityRef   `json:"community"`
 	Message   string          `json:"message"`
 	Read      bool            `json:"read"`
@@ -28,6 +29,7 @@ var notificationFilters = map[string][]string{
 	"likes":       {"like"},
 	"follows":     {"follow"},
 	"communities": {"join_request", "join_approved", "community"},
+	"orders":      {"order", "sale"},
 }
 
 // listNotifications: the latest 50, optionally ?filter=comments|mentions|quotes|likes|follows|communities.
@@ -44,7 +46,7 @@ func (h *Handler) listNotifications(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := h.DB.Query(ctx, `
 		SELECT n.id::text, n.kind, pr.username::text, pr.display_name, pr.avatar_url,
-		       n.post_id::text, n.product_id::text, c.slug::text, c.name, c.visibility, n.message, n.read_at IS NOT NULL, n.created_at
+		       n.post_id::text, n.product_id::text, n.order_id::text, c.slug::text, c.name, c.visibility, n.message, n.read_at IS NOT NULL, n.created_at
 		FROM notifications n
 		LEFT JOIN profiles pr ON pr.user_id = n.actor_id
 		LEFT JOIN communities c ON c.id = n.community_id
@@ -62,7 +64,7 @@ func (h *Handler) listNotifications(w http.ResponseWriter, r *http.Request) {
 		var actorName, slug, name, vis *string
 		var actor ProfileSummary
 		if err := rows.Scan(&n.ID, &n.Kind, &actorName, &actor.DisplayName, &actor.AvatarURL,
-			&n.PostID, &n.ProductID, &slug, &name, &vis, &n.Message, &n.Read, &n.CreatedAt); err != nil {
+			&n.PostID, &n.ProductID, &n.OrderID, &slug, &name, &vis, &n.Message, &n.Read, &n.CreatedAt); err != nil {
 			internalError(w)
 			return
 		}

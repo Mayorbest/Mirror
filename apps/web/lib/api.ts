@@ -33,6 +33,39 @@ export type ProductOption = Schemas["ProductOption"];
 export type ProductOptionInput = Schemas["ProductOptionInput"];
 export type ProductComment = Schemas["ProductComment"];
 export type AdminStore = Schemas["AdminStore"];
+export type Order = Schemas["Order"];
+export type OrderInput = Schemas["OrderInput"];
+export type Shipping = Schemas["Shipping"];
+export type Bank = Schemas["Bank"];
+export type RiderView = Schemas["RiderView"];
+
+/** Nigeria's 36 states and the FCT. Same list as the API. */
+export const NG_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno",
+  "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT (Abuja)", "Gombe", "Imo", "Jigawa",
+  "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo",
+  "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
+
+/** What each order status means, for buyers and sellers. */
+export const ORDER_STATUS: Record<Order["status"], { label: string; tone: "muted" | "gold" | "navy" | "green" | "red" }> = {
+  pending_payment: { label: "Waiting for payment", tone: "muted" },
+  paid: { label: "Paid · preparing", tone: "gold" },
+  shipped: { label: "On its way", tone: "navy" },
+  delivered: { label: "Delivered · checking", tone: "navy" },
+  completed: { label: "Completed", tone: "green" },
+  disputed: { label: "Problem reported", tone: "red" },
+  refunded: { label: "Refunded", tone: "muted" },
+  cancelled: { label: "Cancelled", tone: "muted" },
+};
+
+/** "in 31 hours", "in 12 minutes". */
+export function timeLeft(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "any moment now";
+  const h = Math.floor(ms / 3_600_000);
+  if (h >= 1) return `in ${h} hour${h === 1 ? "" : "s"}`;
+  const m = Math.max(1, Math.floor(ms / 60_000));
+  return `in ${m} minute${m === 1 ? "" : "s"}`;
+}
 
 /** Shop categories, in the order they're shown. Same list as the API. */
 export const CATEGORIES: { key: ProductCategory; label: string }[] = [

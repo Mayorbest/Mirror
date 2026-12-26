@@ -33,3 +33,11 @@ func CheckViolation(err error) string {
 type Execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
+
+// Querier is anything that can run a single-row query: the pool or a transaction.
+type Querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// Tx is an open transaction.
+type Tx = pgx.Tx

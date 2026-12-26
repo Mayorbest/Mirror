@@ -75,6 +75,24 @@ type Store struct {
 	Owner        Owner     `json:"owner"`
 	IsMine       bool      `json:"isMine"`
 	CreatedAt    time.Time `json:"createdAt"`
+
+	// Delivery, shown at checkout.
+	DeliveryMode    string  `json:"deliveryMode"` // free | fee
+	FeeLagosKobo    int64   `json:"feeLagosKobo"`
+	FeeOtherKobo    int64   `json:"feeOtherKobo"`
+	PickupAvailable bool    `json:"pickupAvailable"`
+	PickupNote      *string `json:"pickupNote"`
+
+	// Only for the owner.
+	Payout        *PayoutAccount `json:"payout,omitempty"`
+	FeeBps        *int           `json:"feeBps,omitempty"` // Mirror's cut now (500 for founding sellers)
+	FoundingUntil *time.Time     `json:"foundingUntil,omitempty"`
+}
+
+type PayoutAccount struct {
+	BankName    *string `json:"bankName"`
+	AccountName string  `json:"accountName"`
+	Last4       string  `json:"last4"`
 }
 
 // $1 viewer id (may be NULL), $2 viewer is admin.
@@ -82,7 +100,9 @@ type Store struct {
 const storeSelect = `
 SELECT s.id::text, s.slug::text, s.name, s.bio, s.logo_url, s.banner_url, s.location, s.delivery_note,
        s.returns_note, s.status, s.product_count, s.created_at,
-       pr.username::text, pr.display_name, pr.avatar_url, COALESCE(s.owner_id = $1::uuid, false)
+       pr.username::text, pr.display_name, pr.avatar_url, COALESCE(s.owner_id = $1::uuid, false),
+       s.delivery_mode, s.fee_lagos_kobo, s.fee_other_kobo, s.pickup_available, s.pickup_note,
+       s.payout_bank_name, s.payout_account_name, s.payout_account_number, s.fee_bps, s.founding_until
 FROM stores s
 JOIN users u     ON u.id = s.owner_id AND u.status = 'active'
 JOIN profiles pr ON pr.user_id = s.owner_id
@@ -93,9 +113,25 @@ WHERE (s.status = 'active' OR s.owner_id = $1::uuid OR $2::boolean)
 
 func scanStore(row interface{ Scan(...any) error }) (Store, error) {
 	var s Store
+	var bank, acctName, acct *string
+	var bps int
+	var founding *time.Time
 	err := row.Scan(&s.ID, &s.Slug, &s.Name, &s.Bio, &s.LogoURL, &s.BannerURL, &s.Location, &s.DeliveryNote,
 		&s.ReturnsNote, &s.Status, &s.ProductCount, &s.CreatedAt,
-		&s.Owner.Username, &s.Owner.DisplayName, &s.Owner.AvatarURL, &s.IsMine)
+		&s.Owner.Username, &s.Owner.DisplayName, &s.Owner.AvatarURL, &s.IsMine,
+		&s.DeliveryMode, &s.FeeLagosKobo, &s.FeeOtherKobo, &s.PickupAvailable, &s.PickupNote,
+		&bank, &acctName, &acct, &bps, &founding)
+	if s.IsMine {
+		if acct != nil && acctName != nil {
+			s.Payout = &PayoutAccount{BankName: bank, AccountName: *acctName, Last4: (*acct)[len(*acct)-4:]}
+		}
+		if founding != nil && time.Now().Before(*founding) && bps > 500 {
+			bps = 500
+		} else {
+			founding = nil
+		}
+		s.FeeBps, s.FoundingUntil = &bps, founding
+	}
 	return s, err
 }
 
@@ -168,6 +204,12 @@ type StoreInput struct {
 	ReturnsNote  *string `json:"returnsNote"`
 	// Status is only read on update: "active" (open) or "paused" (hidden while away).
 	Status string `json:"status"`
+
+	DeliveryMode    string  `json:"deliveryMode"` // free (delivery included in prices) | fee
+	FeeLagosKobo    int64   `json:"feeLagosKobo"`
+	FeeOtherKobo    int64   `json:"feeOtherKobo"`
+	PickupAvailable bool    `json:"pickupAvailable"`
+	PickupNote      *string `json:"pickupNote"`
 }
 
 var (
@@ -227,6 +269,27 @@ func (h *Handler) cleanStore(in *StoreInput) string {
 			return l.msg
 		}
 	}
+	if in.DeliveryMode == "" {
+		in.DeliveryMode = "fee"
+	}
+	if in.DeliveryMode != "free" && in.DeliveryMode != "fee" {
+		return "Choose free delivery or a delivery fee."
+	}
+	if in.DeliveryMode == "fee" {
+		for _, f := range []int64{in.FeeLagosKobo, in.FeeOtherKobo} {
+			if f < 0 || f > 10_000_000 || f%100 != 0 {
+				return "Delivery fees are whole naira, up to ₦100,000."
+			}
+		}
+	} else {
+		in.FeeLagosKobo, in.FeeOtherKobo = 0, 0
+	}
+	if in.PickupNote, ok = optText(in.PickupNote, 200); !ok {
+		return "Pick-up details are up to 200 characters."
+	}
+	if !in.PickupAvailable {
+		in.PickupNote = nil
+	}
 	for _, p := range []**string{&in.LogoURL, &in.BannerURL} {
 		*p, _ = optText(*p, 1000)
 		if *p != nil && !media.Allowed(h.Cfg.MediaPrefixes(), **p) {
@@ -253,9 +316,11 @@ func (h *Handler) createStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, err := h.DB.Exec(ctx, `
-		INSERT INTO stores (owner_id, slug, name, bio, logo_url, banner_url, location, delivery_note, returns_note)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		v.ID, in.Slug, in.Name, in.Bio, in.LogoURL, in.BannerURL, in.Location, in.DeliveryNote, in.ReturnsNote)
+		INSERT INTO stores (owner_id, slug, name, bio, logo_url, banner_url, location, delivery_note, returns_note,
+		                    delivery_mode, fee_lagos_kobo, fee_other_kobo, pickup_available, pickup_note)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+		v.ID, in.Slug, in.Name, in.Bio, in.LogoURL, in.BannerURL, in.Location, in.DeliveryNote, in.ReturnsNote,
+		in.DeliveryMode, in.FeeLagosKobo, in.FeeOtherKobo, in.PickupAvailable, in.PickupNote)
 	switch database.UniqueViolation(err) {
 	case "":
 	case "stores_owner_id_key":
@@ -309,9 +374,11 @@ func (h *Handler) updateStore(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err = h.DB.Exec(ctx, `
 		UPDATE stores SET slug = $2, name = $3, bio = $4, logo_url = $5, banner_url = $6, location = $7,
-		       delivery_note = $8, returns_note = $9, status = $10, updated_at = now()
+		       delivery_note = $8, returns_note = $9, status = $10, delivery_mode = $11, fee_lagos_kobo = $12,
+		       fee_other_kobo = $13, pickup_available = $14, pickup_note = $15, updated_at = now()
 		WHERE id = $1::uuid`,
-		s.ID, in.Slug, in.Name, in.Bio, in.LogoURL, in.BannerURL, in.Location, in.DeliveryNote, in.ReturnsNote, status)
+		s.ID, in.Slug, in.Name, in.Bio, in.LogoURL, in.BannerURL, in.Location, in.DeliveryNote, in.ReturnsNote, status,
+		in.DeliveryMode, in.FeeLagosKobo, in.FeeOtherKobo, in.PickupAvailable, in.PickupNote)
 	if database.UniqueViolation(err) != "" {
 		httpx.Error(w, http.StatusConflict, "slug_taken", "That store link is taken. Try another.")
 		return
@@ -337,11 +404,14 @@ type AdminStore struct {
 	Status       string    `json:"status"`
 	ProductCount int       `json:"productCount"`
 	CreatedAt    time.Time `json:"createdAt"`
+	// FoundingUntil is set while the store has the founding seller rate.
+	FoundingUntil *time.Time `json:"foundingUntil"`
 }
 
 func (h *Handler) adminStores(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT s.slug::text, s.name, pr.username::text, s.status, s.product_count, s.created_at
+		SELECT s.slug::text, s.name, pr.username::text, s.status, s.product_count, s.created_at,
+		       CASE WHEN s.founding_until > now() THEN s.founding_until END
 		FROM stores s JOIN profiles pr ON pr.user_id = s.owner_id
 		WHERE ($1 = '' OR s.name ILIKE '%' || $1 || '%' OR pr.username ILIKE '%' || $1 || '%')
 		ORDER BY s.created_at DESC LIMIT 200`, likeSafe(strings.TrimSpace(r.URL.Query().Get("q"))))
@@ -353,7 +423,7 @@ func (h *Handler) adminStores(w http.ResponseWriter, r *http.Request) {
 	list := []AdminStore{}
 	for rows.Next() {
 		var s AdminStore
-		if err := rows.Scan(&s.Slug, &s.Name, &s.Owner, &s.Status, &s.ProductCount, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.Slug, &s.Name, &s.Owner, &s.Status, &s.ProductCount, &s.CreatedAt, &s.FoundingUntil); err != nil {
 			internalError(w)
 			return
 		}

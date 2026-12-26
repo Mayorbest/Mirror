@@ -24,6 +24,11 @@ export function StoreForm({ store, onSave, saveLabel }: {
     deliveryNote: store?.deliveryNote ?? "",
     returnsNote: store?.returnsNote ?? "",
     ...(store ? { status: store.status === "paused" ? "paused" : "active" } : {}),
+    deliveryMode: store?.deliveryMode ?? "fee",
+    feeLagosKobo: store?.feeLagosKobo ?? 250000,
+    feeOtherKobo: store?.feeOtherKobo ?? 450000,
+    pickupAvailable: store?.pickupAvailable ?? false,
+    pickupNote: store?.pickupNote ?? "",
   });
   const [slugTouched, setSlugTouched] = useState(!!store);
   const [busy, setBusy] = useState<"" | "logo" | "banner" | "save">("");
@@ -98,6 +103,23 @@ export function StoreForm({ store, onSave, saveLabel }: {
 
       <Card className="flex flex-col gap-4 p-5">
         <h2 className="font-heading text-lg font-semibold text-heading">Delivery and returns</h2>
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Delivery fee">
+          <p className="text-xs font-bold tracking-wide">DELIVERY FEE</p>
+          <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1 accent-navy" checked={form.deliveryMode === "fee"} onChange={() => set({ deliveryMode: "fee" })} /> <span><b>Buyers pay delivery</b> at checkout, on top of the price.</span></label>
+          {form.deliveryMode === "fee" && (
+            <div className="grid gap-3 pl-6 sm:grid-cols-2">
+              <Field label="WITHIN LAGOS (₦)"><input className={inputClass} inputMode="numeric" value={String((form.feeLagosKobo ?? 0) / 100)} onChange={(e) => set({ feeLagosKobo: (parseInt(e.target.value.replace(/\D/g, "") || "0", 10)) * 100 })} /></Field>
+              <Field label="OTHER STATES (₦)"><input className={inputClass} inputMode="numeric" value={String((form.feeOtherKobo ?? 0) / 100)} onChange={(e) => set({ feeOtherKobo: (parseInt(e.target.value.replace(/\D/g, "") || "0", 10)) * 100 })} /></Field>
+            </div>
+          )}
+          <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1 accent-navy" checked={form.deliveryMode === "free"} onChange={() => set({ deliveryMode: "free" })} /> <span><b>Free delivery.</b> The cost is already in my prices.</span></label>
+        </div>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 accent-navy" checked={!!form.pickupAvailable} onChange={(e) => set({ pickupAvailable: e.target.checked })} /> <span><b>Buyers can pick up</b> from me for free.</span></label>
+        {form.pickupAvailable && (
+          <Field label="WHERE AND WHEN TO PICK UP">
+            <input className={inputClass} maxLength={200} value={form.pickupNote ?? ""} placeholder="Yaba studio, Mon–Sat 10am–6pm" onChange={(e) => set({ pickupNote: e.target.value })} />
+          </Field>
+        )}
         <Field label="DELIVERY" hint="Where you deliver and how long it usually takes.">
           <textarea className={`${inputClass} py-2`} rows={2} maxLength={300} value={form.deliveryNote ?? ""}
             placeholder="Lagos 1–3 days. Other states 3–7 days by courier." onChange={(e) => set({ deliveryNote: e.target.value })} />

@@ -1,10 +1,16 @@
 # Mirror roadmap (agreed ideas, not built yet)
 
 ## Done
+- Sizing (Fragrance, UK sizes, lengths in inches, ml, made to measure), December 2026
+- Checkout in Flutterwave sandbox: delivery code, 48-hour window, disputes, seller payouts (ledger mode), December 2026
 - Storefronts and product listings (web app, adults first), December 2026
 
 ## Next up
-- Flutterwave checkout in test mode, escrow rule A
+- Test checkout end to end in sandbox; lawyer check on holding payments; then live keys
+- Shipping partner (ShipBubble or Sendbox): live delivery prices, booking and tracking at checkout
+- Guardian approval for buyers and sellers aged 15–17 (needs real email)
+- 3% fee for buyers paying from abroad (needs international cards switched on)
+- Clear photos of deleted posts and listings after 30 days
 - Play Store release once the MVP is complete (aimed at the 10,000-user push)
 
 ## Trust and status marks (future)

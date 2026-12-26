@@ -16,6 +16,7 @@ const filters = [
   { key: "likes", label: "Likes" },
   { key: "follows", label: "Follows" },
   { key: "communities", label: "Communities" },
+  { key: "orders", label: "Orders" },
 ] as const;
 type Filter = (typeof filters)[number]["key"];
 
@@ -31,6 +32,8 @@ const kindStyle: Record<string, { icon: string; bg: string }> = {
   product_question: { icon: icons.bag, bg: "bg-gold" },
   product_reply: { icon: icons.bag, bg: "bg-gold" },
   product: { icon: icons.bag, bg: "bg-navy" },
+  order: { icon: icons.bag, bg: "bg-[#8fa886]" },
+  sale: { icon: icons.store, bg: "bg-gold" },
   community: { icon: icons.communities, bg: "bg-navy" },
   strike: { icon: icons.shield, bg: "bg-error" },
   system: { icon: icons.sparkle, bg: "bg-navy" },
@@ -39,6 +42,7 @@ const kindStyle: Record<string, { icon: string; bg: string }> = {
 function linkFor(n: Notification): string | null {
   if (n.kind === "join_request" && n.community) return `/c/${n.community.slug}/manage?tab=requests`;
   if (n.postId) return `/p/${n.postId}`;
+  if (n.orderId) return n.kind === "sale" ? `/store/orders/${n.orderId}` : `/orders/${n.orderId}`;
   if (n.productId) return `/product/${n.productId}`;
   if (n.community) return `/c/${n.community.slug}`;
   if (n.actor) return `/u/${n.actor.username}`;

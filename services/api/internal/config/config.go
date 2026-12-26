@@ -25,6 +25,15 @@ type Config struct {
 
 	GoogleClientID     string
 	GoogleClientSecret string
+
+	// Flutterwave. Test keys (FLWSECK_TEST-...) use the sandbox: no real money moves.
+	FLWSecretKey   string
+	FLWWebhookHash string // the "secret hash" set in Flutterwave's webhook settings
+	FLWBaseURL     string
+	// PaymentHoldMode is where held money sits: "ledger" (Mirror's Flutterwave balance; the
+	// only mode available now) or "escrow" (Flutterwave holds it; needs Flutterwave to enable it).
+	PaymentHoldMode string
+	CronSecret      string // Vercel Cron sends this to /v1/cron/orders
 }
 
 const devSecret = "dev-only-secret-change-me"
@@ -45,9 +54,24 @@ func Load() (Config, error) {
 		EmailFrom:          getenv("EMAIL_FROM", "Mirror <no-reply@mirror.app>"),
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+		FLWSecretKey:       strings.TrimSpace(os.Getenv("FLW_SECRET_KEY")),
+		FLWWebhookHash:     strings.TrimSpace(os.Getenv("FLW_WEBHOOK_HASH")),
+		FLWBaseURL:         strings.TrimSpace(os.Getenv("FLW_BASE_URL")),
+		PaymentHoldMode:    getenv("PAYMENT_HOLD_MODE", "ledger"),
+		CronSecret:         strings.TrimSpace(os.Getenv("CRON_SECRET")),
 	}
 
 	var errs []error
+	switch c.PaymentHoldMode {
+	case "ledger":
+	case "escrow":
+		errs = append(errs, errors.New("PAYMENT_HOLD_MODE=escrow isn't built yet: Flutterwave hasn't enabled escrow for this account. Use ledger"))
+	default:
+		errs = append(errs, errors.New("PAYMENT_HOLD_MODE must be ledger"))
+	}
+	if c.Env == "production" && strings.Contains(c.FLWSecretKey, "_TEST") {
+		errs = append(errs, errors.New("FLW_SECRET_KEY is a test key but APP_ENV is production"))
+	}
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}

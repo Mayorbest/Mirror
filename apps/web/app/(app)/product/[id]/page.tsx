@@ -9,6 +9,7 @@ import { ReportDialog } from "@/components/report-dialog";
 import { StoreLogo } from "@/components/shop";
 import { Alert, Avatar, Button, Card, EmptyState, inputClass, Spinner } from "@/components/ui";
 import { api, categoryLabel, errorMessage, measurementLabel, naira, priceLabel, stockLabel, timeAgo, type Product, type ProductComment, type Store } from "@/lib/api";
+import { useCheckout } from "@/lib/checkout";
 import { useSession } from "@/lib/session";
 
 type ReportTarget = { type: "product" | "product_comment"; id: string; label: string } | null;
@@ -17,6 +18,7 @@ export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { user } = useSession();
+  const checkout = useCheckout();
   const [p, setP] = useState<Product | null | undefined>(undefined);
   const [store, setStore] = useState<Store | null>(null);
   const [shown, setShown] = useState(0);
@@ -138,7 +140,19 @@ export default function ProductPage() {
           </p>
 
           <div className="flex flex-col gap-2">
-            <Button variant="gold" disabled className="w-full">{soldOut ? "SOLD OUT" : "BUY · CHECKOUT OPENS SOON"}</Button>
+            {p.isMine ? (
+              <Button variant="gold" disabled className="w-full">YOUR PRODUCT</Button>
+            ) : soldOut ? (
+              <Button variant="gold" disabled className="w-full">SOLD OUT</Button>
+            ) : !checkout?.enabled ? (
+              <Button variant="gold" disabled className="w-full">{checkout ? "CHECKOUT OPENS SOON" : "BUY NOW"}</Button>
+            ) : (
+              <Button variant="gold" className="w-full" onClick={() => {
+                if (!user) return needLogin();
+                if (p.options.length > 0 && !chosen) return setError("Pick a size first.");
+                router.push(`/checkout/${p.id}${chosen ? `?option=${encodeURIComponent(chosen.label)}` : ""}`);
+              }}>BUY NOW</Button>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={() => setSave(!p.savedByMe, p.notifyMe)} aria-pressed={p.savedByMe}>
                 <Icon d={icons.heart} size={16} className={p.savedByMe ? "fill-current text-error" : ""} /> {p.savedByMe ? "Saved" : "Save"}
@@ -147,7 +161,7 @@ export default function ProductPage() {
                 <Icon d={icons.bell} size={16} /> {p.notifyMe ? "We'll tell you" : "Notify me"}
               </Button>
             </div>
-            <p className="flex items-start gap-2 text-xs text-muted"><Icon d={icons.shield} size={14} className="mt-0.5 shrink-0" /> When checkout opens, Mirror holds your payment until you confirm the order arrived as described.</p>
+            <p className="flex items-start gap-2 text-xs text-muted"><Icon d={icons.shield} size={14} className="mt-0.5 shrink-0" /> Mirror holds your payment until you get your order and confirm it&apos;s as described.</p>
           </div>
 
           {note && <Alert tone="success">{note}</Alert>}

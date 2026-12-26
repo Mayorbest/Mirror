@@ -36,6 +36,15 @@ function SettingsForm({ user }: { user: User }) {
         <Button variant="gold" size="sm" onClick={() => router.push("/profile/edit")}>EDIT PROFILE</Button>
       </Card>
 
+      <Link href="/orders" className="flex items-center gap-4 rounded-card border border-stroke bg-card p-5 hover:border-gold">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-tint text-gold-text"><Icon d={icons.bag} size={22} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-heading font-semibold text-heading">Your orders</span>
+          <span className="block text-sm text-muted">Things you&apos;ve bought, delivery codes and refunds.</span>
+        </span>
+        <Icon d={icons.right} size={18} className="text-muted" />
+      </Link>
+
       {(user.storeSlug || user.isAdult) && (
         <Link href={user.storeSlug ? "/store" : "/store/new"} className="flex items-center gap-4 rounded-card border border-stroke bg-card p-5 hover:border-gold">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-tint text-gold-text"><Icon d={icons.store} size={22} /></span>

@@ -34,13 +34,13 @@ const facts = [
   { big: "8%", label: "Seller fee", note: "5% for founding sellers for 6 months" },
   { big: "0", label: "Private DMs", note: "Questions happen in public comments" },
   { big: "13+", label: "Age checked", note: "Teens join with a guardian's approval" },
-  { big: "3 days", label: "Buyer protection", note: "Money is held until your order arrives" },
+  { big: "48 hrs", label: "Buyer protection", note: "Money is held until you confirm your order" },
 ];
 
 const faqs = [
   { q: "Is Mirror free to use?", a: "Yes. Joining, posting and shopping are free. When stores open, sellers pay 8% on each sale (5% for founding sellers in their first 6 months). Buyers paying from abroad pay a small 3% fee. No monthly or listing fees." },
   { q: "Who can sell on Mirror?", a: "Independent designers, tailors, makers and small fashion brands. Stores are opening soon. Until then, post your work, build your following and join as a founding seller." },
-  { q: "How do payments and delivery work?", a: "You pay through Mirror and we hold the money safely. The seller ships and marks the order delivered, then you have 3 days to confirm or raise a problem. If all is well, the seller is paid. Courier tracking is on the way." },
+  { q: "How do payments and delivery work?", a: "You pay through Mirror and we hold the money safely. You get a 6-digit delivery code and give it to the rider only once the parcel is in your hands. Then you have 48 hours to check it and raise a problem. If all is well, the seller is paid." },
   { q: "Why are there no direct messages?", a: "To keep Mirror safe, especially for younger members. Questions about a look or a product go in the public comments, which helps the next person too. Buyers and sellers can talk privately only inside an order." },
   { q: "Can teenagers join?", a: "Yes, from age 13. Under-18s need a parent or guardian to approve their account by email, and adults-only communities are hidden from them." },
   { q: "What are communities?", a: "Spaces for every style and culture: Native Fashion, Streetwear, Tailoring Club, Beauty & Hair and more. Some are open to all; some are private and need approval to join. Anyone can start one." },

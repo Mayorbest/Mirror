@@ -23,7 +23,7 @@ Use the non-pooled URL (`DATABASE_URL_UNPOOLED` in Vercel's env list) for migrat
 No `make` on your PC? Use Neon's **SQL Editor** instead:
 
 - New, empty database: paste `infra/neon-setup.sql` and click Run (it wipes the database first).
-- Existing database: run each `infra/neon-update-00N.sql` you haven't run yet, in order, once each. `SELECT version FROM schema_migrations;` tells you the last one run (6 = stores, 7 = sizing).
+- Existing database: run each `infra/neon-update-00N.sql` you haven't run yet, in order, once each. `SELECT version FROM schema_migrations;` tells you the last one run (6 = stores, 7 = sizing, 8 = checkout).
 
 ## 3. Images (Vercel Blob)
 
@@ -46,6 +46,7 @@ Settings → Environment Variables (Production):
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, see below |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | the email shown on the Privacy, Terms and Delete-account pages |
 | `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_SHA256` | once the Play Store app exists, see `docs/ANDROID.md` |
+| `FLW_SECRET_KEY`, `FLW_WEBHOOK_HASH`, `PAYMENT_HOLD_MODE`, `CRON_SECRET` | checkout; leave `FLW_SECRET_KEY` empty to keep it off. See `docs/CHECKOUT.md` |
 
 Leave `NEXT_PUBLIC_API_URL` **unset** on Vercel. Then **Deployments → ⋯ → Redeploy**.
 

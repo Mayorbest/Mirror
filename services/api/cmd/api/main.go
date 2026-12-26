@@ -20,6 +20,8 @@ import (
 	"mirror/api/internal/mail"
 	"mirror/api/internal/media"
 	"mirror/api/internal/moderation"
+	"mirror/api/internal/orders"
+	"mirror/api/internal/payments"
 	"mirror/api/internal/social"
 	"mirror/api/internal/store"
 )
@@ -69,6 +71,16 @@ func run() error {
 	(&social.Handler{DB: db, Cfg: cfg, PickAds: adsHandler.Pick}).Routes(mux)
 	(&moderation.Handler{DB: db}).Routes(mux)
 	(&store.Handler{DB: db, Cfg: cfg}).Routes(mux)
+	ord := &orders.Handler{DB: db, Cfg: cfg, Mail: mailer, FLW: payments.New(cfg.FLWBaseURL, cfg.FLWSecretKey)}
+	ord.Routes(mux)
+	if os.Getenv("VERCEL") == "" {
+		go ord.RunSweeper(ctx) // on your PC: release money every few minutes
+	}
+	if ord.FLW.Enabled() {
+		slog.Info("checkout on", "flutterwave_test_mode", ord.FLW.TestMode(), "hold_mode", cfg.PaymentHoldMode)
+	} else {
+		slog.Info("checkout off: set FLW_SECRET_KEY to turn it on")
+	}
 	adsHandler.Routes(mux)
 
 	handler := httpx.Chain(mux,

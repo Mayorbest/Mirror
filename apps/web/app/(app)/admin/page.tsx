@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, EmptyState, Field, inputClass, PageTitle, Spinner } from "@/components/ui";
-import { api, errorMessage, timeAgo, uploadImage, type Ad, type AdInput, type AdminCommunity, type AdminStore, type Report } from "@/lib/api";
+import { Modal } from "@/components/modal";
+import { api, errorMessage, naira, timeAgo, uploadImage, type Ad, type AdInput, type AdminCommunity, type AdminStore, type Order, type Report } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 export default function AdminPage() {
   const { user, loading } = useSession();
   const router = useRouter();
-  const [tab, setTab] = useState<"reports" | "ads" | "communities" | "stores">("reports");
+  const [tab, setTab] = useState<"reports" | "orders" | "ads" | "communities" | "stores">("reports");
 
   useEffect(() => {
     if (!loading && user?.role !== "admin") router.replace("/home");
@@ -21,14 +22,14 @@ export default function AdminPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageTitle>Admin</PageTitle>
       <div role="tablist" className="flex gap-1 border-b border-stroke">
-        {(["reports", "ads", "communities", "stores"] as const).map((t) => (
+        {(["reports", "orders", "ads", "communities", "stores"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`px-4 py-3 text-sm capitalize ${tab === t ? "border-b-2 border-gold font-medium" : "text-muted"}`}>
             {t}
           </button>
         ))}
       </div>
-      {tab === "reports" ? <Reports /> : tab === "ads" ? <Ads /> : tab === "stores" ? <Stores /> : <Communities />}
+      {tab === "reports" ? <Reports /> : tab === "orders" ? <Orders /> : tab === "ads" ? <Ads /> : tab === "stores" ? <Stores /> : <Communities />}
     </div>
   );
 }
@@ -287,6 +288,14 @@ function Stores() {
     load(q.trim());
   };
 
+  const setFounding = async (s: AdminStore, on: boolean) => {
+    setMsg(null);
+    const { error } = await api.POST("/v1/admin/stores/{slug}/founding", { params: { path: { slug: s.slug } }, body: { on } });
+    if (error) return setMsg({ tone: "error", text: errorMessage(error) });
+    setMsg({ tone: "success", text: on ? `${s.name} pays 5% for the next 6 months.` : `${s.name} is back on the standard 8%.` });
+    load(q.trim());
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">Every store on Mirror. Suspending hides the store and all its products; the owner can still see it and is told why. Remove single products from the product page or the Reports tab.</p>
@@ -298,8 +307,9 @@ function Stores() {
             <div key={s.slug} className="flex flex-wrap items-center gap-3 px-5 py-4">
               <div className="min-w-0 flex-[1_1_220px]">
                 <Link href={`/s/${s.slug}`} className="font-heading font-semibold hover:underline">{s.name}</Link>
-                <p className="text-xs text-muted">@{s.owner} · {s.productCount} live products · opened {timeAgo(s.createdAt)} · <b className={s.status === "suspended" ? "text-error" : ""}>{s.status}</b></p>
+                <p className="text-xs text-muted">@{s.owner} · {s.productCount} live products · opened {timeAgo(s.createdAt)} · <b className={s.status === "suspended" ? "text-error" : ""}>{s.status}</b>{s.foundingUntil ? ` · founding 5% until ${new Date(s.foundingUntil).toLocaleDateString("en-NG", { dateStyle: "medium" })}` : ""}</p>
               </div>
+              <Button size="sm" variant={s.foundingUntil ? "outline" : "gold"} onClick={() => setFounding(s, !s.foundingUntil)}>{s.foundingUntil ? "Remove founding rate" : "Founding rate (5%)"}</Button>
               {s.status === "suspended"
                 ? <Button size="sm" variant="outline" onClick={() => setStatus(s, "active")}>Reopen</Button>
                 : <Button size="sm" variant="danger" onClick={() => setStatus(s, "suspended")}>Suspend</Button>}
@@ -308,5 +318,75 @@ function Stores() {
         </Card>
       )}
     </div>
+  );
+}
+
+function Orders() {
+  const [all, setAll] = useState(false);
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<Order[] | null>(null);
+  const [open, setOpen] = useState<Order | null>(null);
+  const load = useCallback((showAll: boolean, query: string) => {
+    api.GET("/v1/admin/orders", { params: { query: { status: showAll ? "all" : "disputed", q: query || undefined } } }).then(({ data }) => setList(data ?? []));
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => load(all, q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [all, q, load]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">Problems buyers reported. The money is on hold until you decide: pay the seller, refund the buyer, or refund part. Both sides see your note.</p>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => setAll(false)} className={`rounded-full border px-4 py-1.5 text-sm ${!all ? "border-heading bg-heading text-bg" : "border-stroke bg-field"}`}>Problems</button>
+        <button onClick={() => setAll(true)} className={`rounded-full border px-4 py-1.5 text-sm ${all ? "border-heading bg-heading text-bg" : "border-stroke bg-field"}`}>All orders</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order code or @username" className={`${inputClass} h-9 max-w-xs flex-1 rounded-full`} />
+      </div>
+      {!list ? <Spinner /> : list.length === 0 ? <EmptyState title={all ? "No orders yet" : "No open problems"} /> : (
+        <Card className="divide-y divide-stroke">
+          {list.map((o) => (
+            <div key={o.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+              <div className="min-w-0 flex-[1_1_240px]">
+                <Link href={`/orders/${o.id}`} className="font-heading font-semibold hover:underline">{o.code} · {o.title}</Link>
+                <p className="text-xs text-muted">@{o.buyer ?? "deleted"} bought from {o.storeName ?? "a deleted store"} · {naira(o.totalKobo)} · {o.status}</p>
+                {o.disputeReason && <p className="mt-1 text-sm text-ink">“{o.disputeReason}”</p>}
+              </div>
+              {["disputed", "delivered", "shipped", "paid"].includes(o.status) && <Button size="sm" onClick={() => setOpen(o)}>Decide</Button>}
+            </div>
+          ))}
+        </Card>
+      )}
+      {open && <Resolve o={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); load(all, q.trim()); }} />}
+    </div>
+  );
+}
+
+function Resolve({ o, onClose, onDone }: { o: Order; onClose: () => void; onDone: () => void }) {
+  const [action, setAction] = useState<"release" | "refund" | "partial">("release");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    const { error } = await api.POST("/v1/admin/orders/{id}/resolve", { params: { path: { id: o.id } }, body: { action, note, amountKobo: action === "partial" ? (parseInt(amount || "0", 10) || 0) * 100 : 0 } });
+    setBusy(false);
+    if (error) return setError(errorMessage(error));
+    onDone();
+  };
+  return (
+    <Modal title={`Decide ${o.code}`} onClose={onClose}>
+      <div className="flex flex-col gap-3 text-left text-sm">
+        <p className="text-muted">{o.title} · paid {naira(o.totalKobo)} · seller would get {naira(o.sellerKobo ?? 0)}</p>
+        {([["release", "Pay the seller", "The buyer's complaint doesn't hold up."], ["refund", "Refund the buyer in full", "Wrong, fake, damaged or never delivered."], ["partial", "Refund part", "Minor problem; the seller gets the rest."]] as const).map(([k, t, d]) => (
+          <label key={k} className="flex items-start gap-2"><input type="radio" className="mt-1 accent-navy" checked={action === k} onChange={() => setAction(k)} /> <span><b>{t}.</b> <span className="text-muted">{d}</span></span></label>
+        ))}
+        {action === "partial" && <input className={inputClass} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} placeholder="Amount to refund in ₦" />}
+        <textarea className={`${inputClass} py-2`} rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Your decision and why (both sides see this)" />
+        {error && <Alert>{error}</Alert>}
+        <Button onClick={send} disabled={busy || note.trim().length < 5}>{busy ? "Saving…" : "Confirm decision"}</Button>
+      </div>
+    </Modal>
   );
 }

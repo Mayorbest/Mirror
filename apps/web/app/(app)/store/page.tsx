@@ -74,6 +74,7 @@ export default function StoreDashboard() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={`/s/${store.slug}`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-stroke bg-field px-4 text-xs font-bold tracking-wide hover:bg-bg"><Icon d={icons.eye} size={16} /> VIEW</Link>
+          <Link href="/store/orders" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-stroke bg-field px-4 text-xs font-bold tracking-wide hover:bg-bg"><Icon d={icons.bag} size={16} /> ORDERS</Link>
           <Link href="/store/settings" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-stroke bg-field px-4 text-xs font-bold tracking-wide hover:bg-bg"><Icon d={icons.settings} size={16} /> SETTINGS</Link>
           <Link href="/store/products/new" className="inline-flex min-h-9 items-center gap-2 rounded-full bg-gold px-4 text-xs font-bold tracking-wide text-on-gold"><Icon d={icons.plus} size={16} /> ADD PRODUCT</Link>
         </div>
@@ -98,7 +99,7 @@ export default function StoreDashboard() {
 
       <Card className="flex items-start gap-3 p-4 text-sm">
         <Icon d={icons.shield} size={18} className="mt-0.5 shrink-0 text-gold-text" />
-        <p className="text-muted"><b className="text-ink">Checkout is coming next.</b> Buyers can already save your products and ask to be told when they can buy. You&apos;ll get orders here once payments open.</p>
+        <p className="text-muted"><b className="text-ink">How you get paid:</b> buyers pay Mirror at checkout. When they get the order and confirm (or 48 hours pass with no problem), Mirror sends your money, minus {store.feeBps != null ? store.feeBps / 100 : 8}%, to the bank account in <Link href="/store/settings#payouts" className="underline">Store settings</Link>.{!store.payout && <b className="text-ink"> Add your bank account so payouts can reach you.</b>}</p>
       </Card>
 
       {error && <Alert>{error}</Alert>}

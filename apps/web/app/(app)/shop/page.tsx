@@ -7,12 +7,14 @@ import { Icon, icons } from "@/components/icons";
 import { ExploreTabs, NoProducts, ProductGrid } from "@/components/shop";
 import { inputClass, Kicker, PageTitle } from "@/components/ui";
 import { api, CATEGORIES, type ProductCategory } from "@/lib/api";
+import { useCheckout } from "@/lib/checkout";
 import { useSession } from "@/lib/session";
 
 type Sort = "new" | "price_low" | "price_high";
 
 function Shop() {
   const { user } = useSession();
+  const checkout = useCheckout();
   const start = useSearchParams().get("category");
   const [category, setCategory] = useState<ProductCategory | "">(CATEGORIES.some((c) => c.key === start) ? (start as ProductCategory) : "");
   const [sort, setSort] = useState<Sort>("new");
@@ -54,7 +56,9 @@ function Shop() {
 
       <div className="flex items-start gap-3 rounded-card border border-gold/40 bg-gold-tint px-4 py-3 text-sm text-ink">
         <Icon d={icons.shield} size={18} className="mt-0.5 shrink-0 text-gold-text" />
-        <p><b>Checkout opens soon.</b> Every payment will be held safely by Mirror until you confirm your order arrived. For now, save what you love and tap <b>Notify me</b>.</p>
+        {checkout?.enabled
+          ? <p><b>Buy with confidence.</b> Mirror holds your payment until your order arrives and you&apos;ve had 48 hours to check it.</p>
+          : <p><b>Checkout opens soon.</b> Every payment will be held safely by Mirror until you confirm your order arrived. For now, save what you love and tap <b>Notify me</b>.</p>}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">

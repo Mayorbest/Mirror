@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PayoutCard } from "@/components/payout-card";
 import { StoreForm } from "@/components/store-form";
 import { Alert, Kicker, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage, type Store } from "@/lib/api";
@@ -30,6 +31,7 @@ export default function StoreSettingsPage() {
       </div>
       {store.status === "suspended" && <Alert>Your store is suspended for breaking the rules, so it&apos;s hidden from everyone. Contact Mirror support to appeal.</Alert>}
       {saved && <Alert tone="success">Saved.</Alert>}
+      <PayoutCard store={store} onSaved={() => api.GET("/v1/stores/{slug}", { params: { path: { slug: store.slug } } }).then(({ data }) => data && setStore(data))} />
       <StoreForm key={store.slug + store.status} store={store} saveLabel="Save changes" onSave={async (input) => {
         setSaved(false);
         const { data, error } = await api.PUT("/v1/stores/{slug}", { params: { path: { slug: store.slug } }, body: input });

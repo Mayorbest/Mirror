@@ -495,6 +495,14 @@ func (h *Handler) deleteMe(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "confirm_mismatch", "Type your username exactly to confirm.")
 		return
 	}
+	// Money may be held for open orders: those must finish first.
+	var open bool
+	if err := h.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM orders
+		WHERE (buyer_id = $1::uuid OR seller_id = $1::uuid) AND status IN ('paid', 'shipped', 'delivered', 'disputed'))`,
+		v.ID).Scan(&open); err == nil && open {
+		httpx.Error(w, http.StatusConflict, "open_orders", "You have orders still in progress. Finish or cancel them first, then delete your account.")
+		return
+	}
 	photos := []string{}
 	rows, err := h.DB.Query(ctx, `
 		SELECT u FROM (

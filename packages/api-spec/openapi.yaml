@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -21,6 +21,7 @@ tags:
   - name: feed
   - name: notifications
   - name: stores
+  - name: orders
   - name: moderation
   - name: ads
   - name: admin
@@ -489,7 +490,7 @@ paths:
       tags: [notifications]
       operationId: listNotifications
       parameters:
-        - { name: filter, in: query, schema: { type: string, enum: [all, comments, mentions, quotes, likes, follows, communities] } }
+        - { name: filter, in: query, schema: { type: string, enum: [all, comments, mentions, quotes, likes, follows, communities, orders] } }
       responses:
         "200": { description: Latest 50, content: { application/json: { schema: { $ref: "#/components/schemas/NotificationList" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -738,6 +739,176 @@ paths:
         "204": { description: Done }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/checkout/status:
+    get:
+      tags: [orders]
+      operationId: checkoutStatus
+      summary: Whether checkout is switched on (Flutterwave keys set) and in test mode.
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { type: object, required: [enabled, testMode], properties: { enabled: { type: boolean }, testMode: { type: boolean } } } } } }
+
+  /v1/orders:
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Start checkout. Returns the Flutterwave page to send the buyer to.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrderInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, required: [id, code, paymentLink], properties: { id: { type: string }, code: { type: string }, paymentLink: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/orders/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [orders]
+      operationId: getOrder
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/orders/{id}/verify:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [orders]
+      operationId: verifyOrder
+      summary: The buyer is back from paying. Mirror checks with Flutterwave.
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+
+  /v1/orders/{id}/cancel:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [orders]
+      operationId: cancelOrder
+      summary: Buyer drops an unpaid order, or the seller cancels a paid one (full refund).
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/orders/{id}/ship:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [orders]
+      operationId: shipOrder
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [courier], properties: { courier: { type: string }, trackingNumber: { type: string } } } } } }
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/orders/{id}/deliver:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [orders]
+      operationId: sellerDeliver
+      summary: The seller enters the buyer's 6-digit delivery code.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /v1/orders/{id}/confirm:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [orders]
+      operationId: confirmOrder
+      summary: The buyer says all is good; the seller is paid now.
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/orders/{id}/dispute:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [orders]
+      operationId: disputeOrder
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 10, maxLength: 1000 } } } } } }
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/me/orders:
+    get:
+      tags: [orders]
+      operationId: myOrders
+      responses:
+        "200": { description: Orders, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Order" } } } } }
+
+  /v1/me/sales:
+    get:
+      tags: [orders]
+      operationId: mySales
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [all, open, done] } }]
+      responses:
+        "200": { description: Orders, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Order" } } } } }
+
+  /v1/rider/{token}:
+    parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [orders]
+      operationId: riderGet
+      summary: The rider's page (no account needed).
+      responses:
+        "200": { description: Delivery, content: { application/json: { schema: { $ref: "#/components/schemas/RiderView" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [orders]
+      operationId: riderDeliver
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } } }
+      responses:
+        "200": { description: Delivered, content: { application/json: { schema: { $ref: "#/components/schemas/RiderView" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /v1/banks:
+    get:
+      tags: [orders]
+      operationId: listBanks
+      responses:
+        "200": { description: Banks, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Bank" } } } } }
+
+  /v1/me/store/payout-account:
+    put:
+      tags: [orders]
+      operationId: setPayoutAccount
+      summary: Where the seller is paid. Checked with the bank first.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [bankCode, accountNumber], properties: { bankCode: { type: string }, bankName: { type: string }, accountNumber: { type: string } } } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { type: object, required: [accountName], properties: { accountName: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /v1/admin/orders:
+    get:
+      tags: [admin]
+      operationId: adminOrders
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [disputed, all] } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Orders, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Order" } } } } }
+
+  /v1/admin/orders/{id}/resolve:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [admin]
+      operationId: adminResolveOrder
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [action, note], properties: { action: { type: string, enum: [release, refund, partial] }, amountKobo: { type: integer, format: int64 }, note: { type: string } } } } } }
+      responses:
+        "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+
+  /v1/admin/stores/{slug}/founding:
+    parameters: [{ $ref: "#/components/parameters/Slug" }]
+    post:
+      tags: [admin]
+      operationId: adminSetFounding
+      summary: Founding seller rate (5% for 6 months) on or off.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [on], properties: { on: { type: boolean } } } } } }
+      responses:
+        "204": { description: Done }
 
   /v1/admin/communities:
     get:
@@ -1118,7 +1289,7 @@ components:
 
     Store:
       type: object
-      required: [id, slug, name, status, productCount, owner, isMine, createdAt]
+      required: [id, slug, name, status, productCount, owner, isMine, createdAt, deliveryMode, feeLagosKobo, feeOtherKobo, pickupAvailable]
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
@@ -1134,6 +1305,14 @@ components:
         owner: { $ref: "#/components/schemas/StoreOwner" }
         isMine: { type: boolean }
         createdAt: { type: string, format: date-time }
+        deliveryMode: { type: string, enum: [free, fee] }
+        feeLagosKobo: { type: integer, format: int64 }
+        feeOtherKobo: { type: integer, format: int64 }
+        pickupAvailable: { type: boolean }
+        pickupNote: { type: string, nullable: true }
+        payout: { $ref: "#/components/schemas/PayoutAccount" }
+        feeBps: { type: integer, description: "Owner only. Mirror's cut now, in basis points (800 = 8%)." }
+        foundingUntil: { type: string, format: date-time, nullable: true }
 
     StoreInput:
       type: object
@@ -1148,6 +1327,11 @@ components:
         deliveryNote: { type: string, nullable: true, maxLength: 300 }
         returnsNote: { type: string, nullable: true, maxLength: 300 }
         status: { type: string, enum: [active, paused], description: Update only. }
+        deliveryMode: { type: string, enum: [free, fee] }
+        feeLagosKobo: { type: integer, format: int64 }
+        feeOtherKobo: { type: integer, format: int64 }
+        pickupAvailable: { type: boolean }
+        pickupNote: { type: string, nullable: true }
 
     StorePage:
       type: object
@@ -1266,6 +1450,7 @@ components:
       type: object
       required: [slug, name, owner, status, productCount, createdAt]
       properties:
+        foundingUntil: { type: string, format: date-time, nullable: true }
         slug: { type: string }
         name: { type: string }
         owner: { type: string }
@@ -1273,15 +1458,128 @@ components:
         productCount: { type: integer }
         createdAt: { type: string, format: date-time }
 
+    Shipping:
+      type: object
+      required: [name, phone, address, city, state]
+      properties:
+        name: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        city: { type: string }
+        state: { type: string }
+
+    OrderInput:
+      type: object
+      required: [productId, quantity, deliveryMethod]
+      properties:
+        productId: { type: string, format: uuid }
+        optionLabel: { type: string, nullable: true }
+        quantity: { type: integer, minimum: 1, maximum: 20 }
+        deliveryMethod: { type: string, enum: [delivery, pickup] }
+        shipping: { allOf: [{ $ref: "#/components/schemas/Shipping" }], nullable: true }
+        measurements: { type: object, additionalProperties: { type: string } }
+        note: { type: string, nullable: true }
+
+    OrderEvent:
+      type: object
+      required: [kind, createdAt]
+      properties:
+        kind: { type: string }
+        note: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    Order:
+      type: object
+      required: [id, code, status, role, title, unitPriceKobo, quantity, madeToOrder, measurements, deliveryMethod, codeAttempts, subtotalKobo, deliveryFeeKobo, totalKobo, refundKobo, createdAt, canCancel, canShip, canDeliver, canConfirm, canDispute, canPay]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        status: { type: string, enum: [pending_payment, paid, shipped, delivered, completed, disputed, refunded, cancelled] }
+        role: { type: string, enum: [buyer, seller, admin] }
+        productId: { type: string, nullable: true }
+        title: { type: string }
+        image: { type: string, nullable: true }
+        optionLabel: { type: string, nullable: true }
+        unitPriceKobo: { type: integer, format: int64 }
+        quantity: { type: integer }
+        madeToOrder: { type: boolean }
+        measurements: { type: object, additionalProperties: { type: string } }
+        buyerNote: { type: string, nullable: true }
+        deliveryMethod: { type: string, enum: [delivery, pickup] }
+        deliveryZone: { type: string, nullable: true }
+        shipping: { allOf: [{ $ref: "#/components/schemas/Shipping" }], nullable: true }
+        courier: { type: string, nullable: true }
+        trackingNumber: { type: string, nullable: true }
+        deliveryCode: { type: string, nullable: true, description: Buyer only. }
+        riderLink: { type: string, nullable: true, description: Seller only. }
+        codeAttempts: { type: integer }
+        subtotalKobo: { type: integer, format: int64 }
+        deliveryFeeKobo: { type: integer, format: int64 }
+        totalKobo: { type: integer, format: int64 }
+        feeKobo: { type: integer, format: int64, nullable: true }
+        sellerKobo: { type: integer, format: int64, nullable: true }
+        refundKobo: { type: integer, format: int64 }
+        payoutStatus: { type: string, nullable: true, enum: [pending, awaiting_bank, sent, failed, null] }
+        storeSlug: { type: string, nullable: true }
+        storeName: { type: string, nullable: true }
+        buyer: { type: string, nullable: true }
+        seller: { type: string, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true }
+        shippedAt: { type: string, format: date-time, nullable: true }
+        deliveredAt: { type: string, format: date-time, nullable: true }
+        releaseAt: { type: string, format: date-time, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        disputedAt: { type: string, format: date-time, nullable: true }
+        disputeReason: { type: string, nullable: true }
+        resolution: { type: string, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        events: { type: array, items: { $ref: "#/components/schemas/OrderEvent" } }
+        canCancel: { type: boolean }
+        canShip: { type: boolean }
+        canDeliver: { type: boolean }
+        canConfirm: { type: boolean }
+        canDispute: { type: boolean }
+        canPay: { type: boolean }
+
+    RiderView:
+      type: object
+      required: [code, title, quantity, status, attemptsLeft]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        optionLabel: { type: string, nullable: true }
+        quantity: { type: integer }
+        status: { type: string }
+        city: { type: string, nullable: true }
+        storeName: { type: string, nullable: true }
+        attemptsLeft: { type: integer }
+
+    Bank:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+
+    PayoutAccount:
+      type: object
+      required: [accountName, last4]
+      properties:
+        bankName: { type: string, nullable: true }
+        accountName: { type: string }
+        last4: { type: string }
+
     Notification:
       type: object
       required: [id, kind, message, read, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [follow, like, comment, reply, mention, quote, join_request, join_approved, community, strike, system, product_question, product_reply, product] }
+        kind: { type: string, enum: [follow, like, comment, reply, mention, quote, join_request, join_approved, community, strike, system, product_question, product_reply, product, order, sale] }
         actor: { allOf: [{ $ref: "#/components/schemas/ProfileSummary" }], nullable: true }
         postId: { type: string, format: uuid, nullable: true }
         productId: { type: string, format: uuid, nullable: true }
+        orderId: { type: string, format: uuid, nullable: true }
         community: { allOf: [{ $ref: "#/components/schemas/CommunityRef" }], nullable: true }
         message: { type: string }
         read: { type: boolean }
