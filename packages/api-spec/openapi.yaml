@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -343,8 +343,8 @@ paths:
     patch:
       tags: [posts]
       operationId: updatePost
-      summary: The author, community moderators and site admins can turn comments off.
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { commentsLocked: { type: boolean } } } } } }
+      summary: The author, community moderators and site admins can turn comments off or add/remove the revealing-content tag.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { commentsLocked: { type: boolean }, sensitive: { type: boolean } } } } } }
       responses:
         "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -397,6 +397,46 @@ paths:
       responses:
         "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/search:
+    get:
+      tags: [posts]
+      operationId: search
+      summary: Search people, topics, communities, stores and posts. "top" gives a few of each. Start q with # for topics and tagged posts only.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 60 } }
+        - { name: type, in: query, schema: { type: string, enum: [top, posts, people, topics, communities, stores], default: top } }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200": { description: Results, content: { application/json: { schema: { $ref: "#/components/schemas/SearchResult" } } } }
+
+  /v1/posts/views:
+    post:
+      tags: [posts]
+      operationId: recordViews
+      summary: Count views of posts that were on screen. One per person per post; your own posts don't count.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [ids], properties: { ids: { type: array, maxItems: 50, items: { type: string, format: uuid } } } } } } }
+      responses:
+        "204": { description: Counted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/me/content:
+    get:
+      tags: [auth]
+      operationId: getContentSettings
+      summary: Whether revealing posts show in your feeds and search.
+      responses:
+        "200": { description: Settings, content: { application/json: { schema: { $ref: "#/components/schemas/ContentSettings" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      tags: [auth]
+      operationId: putContentSettings
+      summary: Turn revealing posts on or off (16 and over).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [showRevealing], properties: { showRevealing: { type: boolean } } } } } }
+      responses:
+        "200": { description: Settings, content: { application/json: { schema: { $ref: "#/components/schemas/ContentSettings" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /v1/tags:
     get:
@@ -491,6 +531,7 @@ paths:
       operationId: listNotifications
       parameters:
         - { name: filter, in: query, schema: { type: string, enum: [all, comments, mentions, quotes, likes, follows, communities, orders] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50 }, description: How many notices to return (counts are always included). }
       responses:
         "200": { description: Latest 50, content: { application/json: { schema: { $ref: "#/components/schemas/NotificationList" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -891,6 +932,14 @@ paths:
       responses:
         "200": { description: Orders, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Order" } } } } }
 
+  /v1/admin/money:
+    get:
+      tags: [admin]
+      operationId: adminMoney
+      summary: What sits in Mirror's Flutterwave balance and whose it is.
+      responses:
+        "200": { description: Summary, content: { application/json: { schema: { $ref: "#/components/schemas/Money" } } } }
+
   /v1/admin/orders/{id}/resolve:
     parameters: [{ $ref: "#/components/parameters/Id" }]
     post:
@@ -1212,6 +1261,7 @@ components:
         community: { type: string, description: Community slug. Leave out to post on your profile. }
         tags: { type: array, items: { type: string }, description: "Up to 5, like fyb or asoebi. #hashtags in the body are added too." }
         quoteOf: { type: string, format: uuid, description: The post being quoted. Body can then be empty (a repost). }
+        sensitive: { type: boolean, description: "Revealing content (swimwear, lingerie, sheer). Not blurred: hidden from under-16s, and from 16-17s unless they opt in." }
 
     Post:
       type: object
@@ -1232,10 +1282,40 @@ components:
         likedByMe: { type: boolean }
         bookmarkedByMe: { type: boolean }
         commentsLocked: { type: boolean }
+        sensitive: { type: boolean, description: Tagged as revealing content. }
+        viewCount: { type: integer, nullable: true, description: How many people have seen it. Only sent to the author. }
         canQuote: { type: boolean }
         canModerate: { type: boolean, description: You're a moderator of its community or a site admin. }
         isMine: { type: boolean }
         createdAt: { type: string, format: date-time }
+
+    PersonResult:
+      allOf:
+        - { $ref: "#/components/schemas/ProfileSummary" }
+        - type: object
+          required: [isFollowing, isMe]
+          properties:
+            bio: { type: string, nullable: true }
+            isFollowing: { type: boolean }
+            isMe: { type: boolean }
+
+    SearchResult:
+      type: object
+      required: [people, topics, communities, stores, posts]
+      properties:
+        people: { type: array, items: { $ref: "#/components/schemas/PersonResult" } }
+        topics: { type: array, items: { $ref: "#/components/schemas/TagCount" } }
+        communities: { type: array, items: { $ref: "#/components/schemas/Community" } }
+        stores: { type: array, items: { $ref: "#/components/schemas/Store" } }
+        posts: { $ref: "#/components/schemas/PostPage" }
+
+    ContentSettings:
+      type: object
+      required: [showRevealing, canChange, ageGroup]
+      properties:
+        showRevealing: { type: boolean }
+        canChange: { type: boolean, description: False for under-16s. }
+        ageGroup: { type: string, enum: [adult, "16-17", under-16] }
 
     PostPage:
       type: object
@@ -1541,6 +1621,23 @@ components:
         canConfirm: { type: boolean }
         canDispute: { type: boolean }
         canPay: { type: boolean }
+
+    Money:
+      type: object
+      required: [heldKobo, payoutsDueKobo, mustKeepKobo, feesKobo, gatewayFeesKobo, earningsKobo, paidOutKobo, refundedKobo, salesKobo, completedOrders, openOrders, testMode]
+      properties:
+        heldKobo: { type: integer, format: int64 }
+        payoutsDueKobo: { type: integer, format: int64 }
+        mustKeepKobo: { type: integer, format: int64 }
+        feesKobo: { type: integer, format: int64 }
+        gatewayFeesKobo: { type: integer, format: int64 }
+        earningsKobo: { type: integer, format: int64 }
+        paidOutKobo: { type: integer, format: int64 }
+        refundedKobo: { type: integer, format: int64 }
+        salesKobo: { type: integer, format: int64 }
+        completedOrders: { type: integer }
+        openOrders: { type: integer }
+        testMode: { type: boolean }
 
     RiderView:
       type: object

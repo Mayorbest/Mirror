@@ -444,7 +444,7 @@ export interface paths {
         delete: operations["deletePost"];
         options?: never;
         head?: never;
-        /** The author, community moderators and site admins can turn comments off. */
+        /** The author, community moderators and site admins can turn comments off or add/remove the revealing-content tag. */
         patch: operations["updatePost"];
         trace?: never;
     };
@@ -494,6 +494,58 @@ export interface paths {
         /** Your saved posts. Only you can see them. */
         get: operations["listBookmarks"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search people, topics, communities, stores and posts. "top" gives a few of each. Start q with */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/posts/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count views of posts that were on screen. One per person per post; your own posts don't count. */
+        post: operations["recordViews"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether revealing posts show in your feeds and search. */
+        get: operations["getContentSettings"];
+        /** Turn revealing posts on or off (16 and over). */
+        put: operations["putContentSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1213,6 +1265,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What sits in Mirror's Flutterwave balance and whose it is. */
+        get: operations["adminMoney"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/{id}/resolve": {
         parameters: {
             query?: never;
@@ -1553,6 +1622,8 @@ export interface components {
              * @description The post being quoted. Body can then be empty (a repost).
              */
             quoteOf?: string;
+            /** @description Revealing content (swimwear, lingerie, sheer). Not blurred: hidden from under-16s, and from 16-17s unless they opt in. */
+            sensitive?: boolean;
         };
         Post: {
             /** Format: uuid */
@@ -1572,12 +1643,35 @@ export interface components {
             likedByMe: boolean;
             bookmarkedByMe: boolean;
             commentsLocked: boolean;
+            /** @description Tagged as revealing content. */
+            sensitive?: boolean;
+            /** @description How many people have seen it. Only sent to the author. */
+            viewCount?: number | null;
             canQuote: boolean;
             /** @description You're a moderator of its community or a site admin. */
             canModerate: boolean;
             isMine: boolean;
             /** Format: date-time */
             createdAt: string;
+        };
+        PersonResult: components["schemas"]["ProfileSummary"] & {
+            bio?: string | null;
+            isFollowing: boolean;
+            isMe: boolean;
+        };
+        SearchResult: {
+            people: components["schemas"]["PersonResult"][];
+            topics: components["schemas"]["TagCount"][];
+            communities: components["schemas"]["Community"][];
+            stores: components["schemas"]["Store"][];
+            posts: components["schemas"]["PostPage"];
+        };
+        ContentSettings: {
+            showRevealing: boolean;
+            /** @description False for under-16s. */
+            canChange: boolean;
+            /** @enum {string} */
+            ageGroup: "adult" | "16-17" | "under-16";
         };
         PostPage: {
             items: components["schemas"]["Post"][];
@@ -1900,6 +1994,29 @@ export interface components {
             canConfirm: boolean;
             canDispute: boolean;
             canPay: boolean;
+        };
+        Money: {
+            /** Format: int64 */
+            heldKobo: number;
+            /** Format: int64 */
+            payoutsDueKobo: number;
+            /** Format: int64 */
+            mustKeepKobo: number;
+            /** Format: int64 */
+            feesKobo: number;
+            /** Format: int64 */
+            gatewayFeesKobo: number;
+            /** Format: int64 */
+            earningsKobo: number;
+            /** Format: int64 */
+            paidOutKobo: number;
+            /** Format: int64 */
+            refundedKobo: number;
+            /** Format: int64 */
+            salesKobo: number;
+            completedOrders: number;
+            openOrders: number;
+            testMode: boolean;
         };
         RiderView: {
             code: string;
@@ -2948,6 +3065,7 @@ export interface operations {
             content: {
                 "application/json": {
                     commentsLocked?: boolean;
+                    sensitive?: boolean;
                 };
             };
         };
@@ -3072,6 +3190,105 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                type?: "top" | "posts" | "people" | "topics" | "communities" | "stores";
+                /** @description nextCursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+        };
+    };
+    recordViews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Counted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getContentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putContentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    showRevealing: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     popularTags: {
@@ -3279,6 +3496,8 @@ export interface operations {
         parameters: {
             query?: {
                 filter?: "all" | "comments" | "mentions" | "quotes" | "likes" | "follows" | "communities" | "orders";
+                /** @description How many notices to return (counts are always included). */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -4289,6 +4508,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"][];
+                };
+            };
+        };
+    };
+    adminMoney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Money"];
                 };
             };
         };

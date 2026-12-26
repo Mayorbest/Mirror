@@ -26,6 +26,8 @@ export default function GuidelinesPage() {
       <ul>
         <li>Fashion is welcome, including swimwear and lingerie in the 18+ Swim &amp; Lingerie community, but posts must not be sexually explicit or show nudity.</li>
         <li>Adults-only communities are hidden from teen accounts. Keep 18+ fashion there.</li>
+        <li>Turn on <b>Contains revealing content</b> when you post swimwear, lingerie, sheer outfits or similar, wherever you post it. Adults see these posts normally (no blur). They&apos;re hidden from members under 16, and from 16 and 17 year olds unless they choose to see them.</li>
+        <li>If you forget, a moderator can add the tag for you. Leaving it off again and again can earn a strike.</li>
       </ul>
 
       <h2>4. Be honest</h2>

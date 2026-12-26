@@ -37,6 +37,8 @@ type Post struct {
 	LikedByMe        bool           `json:"likedByMe"`
 	BookmarkedByMe   bool           `json:"bookmarkedByMe"`
 	CommentsLocked   bool           `json:"commentsLocked"`
+	Sensitive        bool           `json:"sensitive"` // "revealing content": hidden from younger viewers, never blurred
+	ViewCount        *int           `json:"viewCount"` // only filled in for the author
 	CanQuote         bool           `json:"canQuote"`
 	CanModerate      bool           `json:"canModerate"` // community moderator/owner or site admin
 	IsMine           bool           `json:"isMine"`
@@ -58,8 +60,9 @@ const pageSize = 20
 //	$3, $4 cursor time and id (NULL for the first page)
 //
 // It hides deleted posts, banned authors, 18+ communities from teens and
-// signed-out visitors, private communities from non-members, and anyone
-// blocked in either direction.
+// signed-out visitors, private communities from non-members, anyone
+// blocked in either direction, and revealing posts from people who
+// shouldn't see them (see revealingFilter).
 const postQuery = `
 SELECT p.id::text, p.body, p.media, p.tags, p.quote_of::text, p.is_quote, p.comments_locked,
        p.like_count, p.comment_count, p.quote_count, p.created_at,
@@ -68,7 +71,7 @@ SELECT p.id::text, p.body, p.media, p.tags, p.quote_of::text, p.is_quote, p.comm
        EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = $1::uuid),
        EXISTS (SELECT 1 FROM bookmarks bm WHERE bm.post_id = p.id AND bm.user_id = $1::uuid),
        (SELECT m.role FROM memberships m WHERE m.community_id = c.id AND m.user_id = $1::uuid AND m.status = 'active'),
-       p.author_id = $1::uuid
+       p.author_id = $1::uuid, p.sensitive, p.view_count
 FROM posts p
 JOIN users u     ON u.id = p.author_id AND u.status = 'active'
 JOIN profiles pr ON pr.user_id = p.author_id
@@ -81,6 +84,16 @@ WHERE p.deleted_at IS NULL
                   WHERE (b.blocker_id = $1::uuid AND b.blocked_id = p.author_id)
                      OR (b.blocker_id = p.author_id AND b.blocked_id = $1::uuid))
   AND ($3::timestamptz IS NULL OR (p.created_at, p.id) < ($3::timestamptz, $4::uuid))
+` + revealingFilter
+
+// revealingFilter: posts tagged "revealing content" are never blurred, only left out.
+// Shown to their author always; to adults unless they switched them off; to
+// 16-17s only if they switched them on; never to under-16s or signed-out visitors.
+const revealingFilter = `
+  AND (NOT p.sensitive OR p.author_id = $1::uuid OR EXISTS (
+        SELECT 1 FROM users vu WHERE vu.id = $1::uuid AND (
+             (vu.date_of_birth <= current_date - interval '18 years' AND COALESCE(vu.show_revealing, true))
+          OR (vu.date_of_birth <= current_date - interval '16 years' AND vu.show_revealing))))
 `
 
 // listPosts runs postQuery plus `extra` (which may use $5 and up) and returns one
@@ -98,7 +111,12 @@ func (h *Handler) queryPosts(ctx context.Context, v *auth.Viewer, extra string, 
 	args := append([]any{auth.ID(v), auth.AgeCap(v), ct, cid}, extraArgs...)
 	sql := postQuery + extra + fmt.Sprintf("\nORDER BY p.created_at DESC, p.id DESC LIMIT $%d", len(args)+1)
 	args = append(args, limit+1)
+	return h.runPosts(ctx, v, sql, args, limit)
+}
 
+// runPosts runs a query built on postQuery that asks for limit+1 rows, and returns
+// up to limit posts plus a newest-first cursor for the next page.
+func (h *Handler) runPosts(ctx context.Context, v *auth.Viewer, sql string, args []any, limit int) ([]Post, *string, error) {
 	rows, err := h.DB.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, nil, err
@@ -109,15 +127,19 @@ func (h *Handler) queryPosts(ctx context.Context, v *auth.Viewer, extra string, 
 		var p Post
 		var slug, name, visibility, myRole *string
 		var allowQuotes *bool
+		var views int
 		if err := rows.Scan(&p.ID, &p.Body, &p.Media, &p.Tags, &p.quoteOf, &p.IsQuote, &p.CommentsLocked,
 			&p.LikeCount, &p.CommentCount, &p.QuoteCount, &p.CreatedAt,
 			&p.Author.Username, &p.Author.DisplayName, &p.Author.AvatarURL,
 			&slug, &name, &visibility, &allowQuotes,
-			&p.LikedByMe, &p.BookmarkedByMe, &myRole, &p.IsMine); err != nil {
+			&p.LikedByMe, &p.BookmarkedByMe, &myRole, &p.IsMine, &p.Sensitive, &views); err != nil {
 			return nil, nil, err
 		}
 		if slug != nil && name != nil && visibility != nil {
 			p.Community = &CommunityRef{Slug: *slug, Name: *name, Visibility: *visibility}
+		}
+		if p.IsMine {
+			p.ViewCount = &views
 		}
 		if p.Media == nil {
 			p.Media = []string{}
@@ -315,6 +337,7 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 		Community string   `json:"community"`
 		Tags      []string `json:"tags"`
 		QuoteOf   string   `json:"quoteOf"`
+		Sensitive bool     `json:"sensitive"`
 	}
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
@@ -401,9 +424,9 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 
 	var id string
 	if err := h.DB.QueryRow(ctx, `
-		INSERT INTO posts (author_id, community_id, body, media, tags, quote_of, is_quote)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::uuid, $6::uuid IS NOT NULL)
-		RETURNING id::text`, v.ID, communityID, req.Body, req.Media, tags, quoteOf).Scan(&id); err != nil {
+		INSERT INTO posts (author_id, community_id, body, media, tags, quote_of, is_quote, sensitive)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::uuid, $6::uuid IS NOT NULL, $7)
+		RETURNING id::text`, v.ID, communityID, req.Body, req.Media, tags, quoteOf, req.Sensitive).Scan(&id); err != nil {
 		slog.Error("create post", "err", err)
 		internalError(w)
 		return
@@ -445,6 +468,7 @@ func (h *Handler) updatePost(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		CommentsLocked *bool `json:"commentsLocked"`
+		Sensitive      *bool `json:"sensitive"` // the author or a moderator can add or remove the tag
 	}
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
@@ -464,6 +488,15 @@ func (h *Handler) updatePost(w http.ResponseWriter, r *http.Request) {
 		if _, err := h.DB.Exec(ctx, `UPDATE posts SET comments_locked = $2 WHERE id = $1::uuid`, id, *req.CommentsLocked); err != nil {
 			internalError(w)
 			return
+		}
+	}
+	if req.Sensitive != nil {
+		if _, err := h.DB.Exec(ctx, `UPDATE posts SET sensitive = $2 WHERE id = $1::uuid`, id, *req.Sensitive); err != nil {
+			internalError(w)
+			return
+		}
+		if author != v.ID && *req.Sensitive {
+			notify.Send(ctx, h.DB, author, "", id, "system", "A moderator marked your post as revealing content, so younger members won't see it. Please add the tag yourself next time.")
 		}
 	}
 	p, err := h.findPost(ctx, v, id)

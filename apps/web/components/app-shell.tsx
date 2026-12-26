@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Icon, icons } from "./icons";
 import { Logo, LogoMark } from "./logo";
+import { Avatar } from "./ui";
 
 function useUnread(enabled: boolean) {
   const [unread, setUnread] = useState(0);
@@ -43,11 +44,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSession();
   const pathname = usePathname();
   const unread = useUnread(!!user);
+  // The phone menu remembers the page it was opened on, so it closes by itself when the page changes.
+  const [menuAt, setMenuAt] = useState<string | null>(null);
+  const menuOpen = menuAt === pathname;
+  const closeMenu = useCallback(() => setMenuAt(null), []);
   const profileHref = user ? `/u/${user.username}` : "/login";
 
   const links = [
     { href: "/home", label: "Home", icon: icons.home },
     { href: "/explore", label: "Explore", icon: icons.explore },
+    { href: "/search", label: "Search", icon: icons.search },
     { href: "/shop", label: "Shop", icon: icons.bag },
     ...(user
       ? [
@@ -118,19 +124,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
-        <header className="sticky top-0 z-20 flex items-center justify-between bg-navy px-4 py-3 text-on-navy md:hidden">
-          <Link href={user ? "/home" : "/"} aria-label="Mirror home"><Logo /></Link>
-          {user ? (
-            <div className="flex items-center gap-1">
-              {user.role === "admin" && (
-                <Link href="/admin" aria-label="Admin" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10"><Icon d={icons.shield} size={18} /></Link>
-              )}
-              <Link href="/settings" aria-label="Settings" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10"><Icon d={icons.settings} size={18} /></Link>
-            </div>
-          ) : (
-            !loading && <Link href="/login" className="text-sm font-medium">Sign in</Link>
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-navy px-3 text-on-navy md:hidden">
+          {user && (
+            <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuAt(pathname)}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10">
+              <Icon d={icons.menu} size={20} />
+            </button>
           )}
+          <Link href={user ? "/home" : "/"} aria-label="Mirror home" className={`flex-1 ${user ? "" : "pl-1"}`}><Logo /></Link>
+          <Link href="/search" aria-label="Search" aria-current={pathname.startsWith("/search") ? "page" : undefined}
+            className={`flex h-11 w-11 items-center justify-center rounded-full ${pathname.startsWith("/search") ? "bg-gold/25 text-gold" : "bg-white/10"}`}>
+            <Icon d={icons.search} size={20} />
+          </Link>
+          {!user && !loading && <Link href="/login" className="px-2 text-sm font-medium">Sign in</Link>}
         </header>
+        {user && menuOpen && <SideMenu onClose={closeMenu} />}
 
         <main className="flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">{children}</main>
 
@@ -155,6 +163,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ),
           )}
         </nav>
+      </div>
+    </div>
+  );
+}
+
+/** The phone menu: everything that isn't a bottom tab (Saved, orders, store, settings). */
+function SideMenu({ onClose }: { onClose: () => void }) {
+  const { user, signOut } = useSession();
+  const router = useRouter();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    panel.current?.querySelector<HTMLElement>("a,button")?.focus();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+  if (!user) return null;
+  const name = user.displayName || user.username;
+  const items = [
+    { href: `/u/${user.username}?tab=saved`, label: "Saved", icon: icons.bookmark },
+    { href: "/orders", label: "Your orders", icon: icons.bag },
+    ...(user.storeSlug || user.isAdult ? [{ href: user.storeSlug ? "/store" : "/store/new", label: user.storeSlug ? "Your store" : "Open a store", icon: icons.store }] : []),
+    { href: "/settings", label: "Settings", icon: icons.settings },
+    ...(user.role === "admin" ? [{ href: "/admin", label: "Admin", icon: icons.shield }] : []),
+    { href: "/guidelines", label: "Help & rules", icon: icons.help },
+  ];
+  return (
+    <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <button type="button" aria-label="Close menu" onClick={onClose} className="absolute inset-0 bg-navy/40" />
+      <div ref={panel} className="absolute inset-y-0 left-0 flex w-[min(300px,82vw)] flex-col gap-1 bg-card px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-2xl">
+        <Link href={`/u/${user.username}`} onClick={onClose} className="mb-2 flex items-center gap-3 border-b border-stroke px-2 pb-4">
+          <Avatar src={user.avatarUrl} name={name} size={48} />
+          <span className="min-w-0">
+            <span className="block truncate font-heading font-semibold">{name}</span>
+            <span className="block truncate text-xs text-muted">@{user.username}</span>
+          </span>
+        </Link>
+        {items.map((i) => (
+          <Link key={i.label} href={i.href} onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] hover:bg-bg">
+            <Icon d={i.icon} size={20} className="text-gold-text" />{i.label}
+          </Link>
+        ))}
+        <button type="button" onClick={async () => { onClose(); await signOut(); router.push("/"); }}
+          className="mt-auto flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] text-error hover:bg-bg">
+          <Icon d={icons.logout} size={20} />Sign out
+        </button>
       </div>
     </div>
   );

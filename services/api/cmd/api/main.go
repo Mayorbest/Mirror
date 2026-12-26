@@ -68,9 +68,10 @@ func run() error {
 	mux.Handle("GET /health", health.Handler{DB: db, Version: version})
 	auth.New(db, mailer, cfg).Routes(mux)
 	mediaHandler.Routes(mux, auth.Require)
-	(&social.Handler{DB: db, Cfg: cfg, PickAds: adsHandler.Pick}).Routes(mux)
+	storeHandler := &store.Handler{DB: db, Cfg: cfg}
+	(&social.Handler{DB: db, Cfg: cfg, PickAds: adsHandler.Pick, FindStores: storeHandler.Search}).Routes(mux)
 	(&moderation.Handler{DB: db}).Routes(mux)
-	(&store.Handler{DB: db, Cfg: cfg}).Routes(mux)
+	storeHandler.Routes(mux)
 	ord := &orders.Handler{DB: db, Cfg: cfg, Mail: mailer, FLW: payments.New(cfg.FLWBaseURL, cfg.FLWSecretKey)}
 	ord.Routes(mux)
 	if os.Getenv("VERCEL") == "" {

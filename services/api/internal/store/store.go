@@ -519,3 +519,26 @@ func internalError(w http.ResponseWriter) {
 func notFound(w http.ResponseWriter, what string) {
 	httpx.Error(w, http.StatusNotFound, "not_found", what+" not found.")
 }
+
+// Search finds open stores (with at least one product) by name, handle or location,
+// for the app's search page. Names starting with the words come first, then busier stores.
+func (h *Handler) Search(ctx context.Context, v *auth.Viewer, q string, n int) ([]any, error) {
+	rows, err := h.DB.Query(ctx, storeSelect+`
+		  AND s.status = 'active' AND s.product_count > 0
+		  AND (s.name ILIKE '%' || $3 || '%' OR s.slug::text ILIKE '%' || $3 || '%' OR s.location ILIKE '%' || $3 || '%')
+		ORDER BY (s.name ILIKE $3 || '%') DESC, s.product_count DESC, s.name LIMIT $4`,
+		auth.ID(v), false, likeSafe(q), n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []any{}
+	for rows.Next() {
+		s, err := scanStore(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

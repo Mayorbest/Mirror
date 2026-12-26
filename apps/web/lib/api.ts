@@ -19,6 +19,9 @@ export type Report = Schemas["Report"];
 export type Ad = Schemas["Ad"];
 export type AdInput = Schemas["AdInput"];
 export type TagCount = Schemas["TagCount"];
+export type PersonResult = Schemas["PersonResult"];
+export type SearchResult = Schemas["SearchResult"];
+export type ContentSettings = Schemas["ContentSettings"];
 export type Member = Schemas["Member"];
 export type AdminCommunity = Schemas["AdminCommunity"];
 export type Badge = Schemas["Badge"];
@@ -38,6 +41,7 @@ export type OrderInput = Schemas["OrderInput"];
 export type Shipping = Schemas["Shipping"];
 export type Bank = Schemas["Bank"];
 export type RiderView = Schemas["RiderView"];
+export type MoneySummary = Schemas["Money"];
 
 /** Nigeria's 36 states and the FCT. Same list as the API. */
 export const NG_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno",

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, compact, errorMessage, timeAgo, type Post } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useCountView } from "@/lib/views";
 import { Composer } from "./composer";
 import { Icon, icons } from "./icons";
 import { Lightbox } from "./lightbox";
@@ -40,6 +41,8 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
   const [viewing, setViewing] = useState<number | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useCountView(cardRef, post.id, !!user && !post.isMine);
 
   const flash = (text: string) => {
     setToast(text);
@@ -92,6 +95,14 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
     flash(locked ? "Comments turned off" : "Comments turned on");
   };
 
+  const setRevealing = async (sensitive: boolean) => {
+    setMenuOpen(false);
+    const { data, error } = await api.PATCH("/v1/posts/{id}", { params: { path: { id: post.id } }, body: { sensitive } });
+    if (error || !data) return alert(errorMessage(error));
+    setPost(data);
+    flash(sensitive ? "Tagged as revealing content" : "Revealing tag removed");
+  };
+
   const remove = async () => {
     setMenuOpen(false);
     const question = post.isMine ? "Delete this post?" : "Remove this post from the community? The author will be told.";
@@ -106,6 +117,7 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
   const plainRepost = post.isQuote && !post.body && post.media.length === 0;
 
   return (
+    <div ref={cardRef}>
     <Card className="relative overflow-hidden">
       {plainRepost && (
         <p className="flex items-center gap-2 px-4 pt-3 text-xs font-semibold text-muted">
@@ -139,6 +151,11 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
               {canLock && (
                 <button role="menuitem" onClick={() => setLocked(!post.commentsLocked)} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">
                   {post.commentsLocked ? "Turn comments on" : "Turn comments off"}
+                </button>
+              )}
+              {(post.isMine || post.canModerate) && (
+                <button role="menuitem" onClick={() => setRevealing(!post.sensitive)} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">
+                  {post.sensitive ? "Remove revealing tag" : "Tag as revealing content"}
                 </button>
               )}
               {(post.isMine || post.canModerate) && (
@@ -178,6 +195,9 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
         </div>
       )}
 
+      {post.sensitive && (post.isMine || post.canModerate) && (
+        <p className="px-4 pt-3 text-xs text-muted">Revealing content · hidden from under-16s, and from 16–17s unless they turn it on</p>
+      )}
       <div className="flex items-center gap-0.5 px-2 py-2 text-sm text-muted">
         <button onClick={toggleLike} aria-pressed={post.likedByMe} className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg ${post.likedByMe ? "text-gold-text" : ""}`}>
           <Icon d={icons.heart} size={18} filled={post.likedByMe} />{compact(post.likeCount)}<span className="sr-only">likes</span>
@@ -190,6 +210,11 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
             <Icon d={icons.quote} size={18} />{post.quoteCount > 0 && compact(post.quoteCount)}
           </button>
         ) : null}
+        {post.isMine && post.viewCount != null && (
+          <span className="flex min-h-10 items-center gap-1.5 px-2.5" title="People who have seen this post (only you can see this)">
+            <Icon d={icons.eye} size={18} />{compact(post.viewCount)}<span className="sr-only text-xs sm:not-sr-only">{post.viewCount === 1 ? "view" : "views"}</span>
+          </span>
+        )}
         <div className="relative ml-auto flex">
           {savedNote && user && (
             <Link href={`/u/${user.username}?tab=saved`} role="status"
@@ -220,5 +245,6 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
       )}
       <ReportDialog target={reporting ? { type: "post", id: post.id, label: "post" } : null} onClose={() => setReporting(false)} />
     </Card>
+    </div>
   );
 }

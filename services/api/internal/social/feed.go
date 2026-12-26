@@ -46,32 +46,49 @@ func (h *Handler) homeFeed(w http.ResponseWriter, r *http.Request) {
 	v := auth.ViewerFrom(r.Context())
 	switch {
 	case r.URL.Query().Get("scope") == "following":
-		h.writeFeed(w, r, followingFilter)
+		h.writeFeed(w, r, followingFilter, feedNewest) // Following stays newest first
 	case v.IsAdult():
-		h.writeFeed(w, r, "")
+		h.writeFeed(w, r, "", feedMixedHome)
 	default:
-		h.writeFeed(w, r, teenAllFilter)
+		h.writeFeed(w, r, teenAllFilter, feedMixedHome)
 	}
 }
 
 func (h *Handler) exploreFeed(w http.ResponseWriter, r *http.Request) {
 	v := auth.ViewerFrom(r.Context())
 	if v != nil && v.IsAdult() {
-		h.writeFeed(w, r, "")
+		h.writeFeed(w, r, "", feedMixed)
 		return
 	}
-	h.writeFeed(w, r, teenExploreFilter)
+	h.writeFeed(w, r, teenExploreFilter, feedMixed)
 }
 
-func (h *Handler) writeFeed(w http.ResponseWriter, r *http.Request, extra string) {
+type feedOrder int
+
+const (
+	feedNewest    feedOrder = iota
+	feedMixed               // freshness + engagement + a little randomness (see ranked.go)
+	feedMixedHome           // the same, with a boost for people and communities you follow
+)
+
+func (h *Handler) writeFeed(w http.ResponseWriter, r *http.Request, extra string, order feedOrder) {
 	ctx := r.Context()
 	v := auth.ViewerFrom(ctx)
-	cursor, err := httpx.DecodeCursor(r.URL.Query().Get("cursor"))
-	if err != nil {
+	var posts []Post
+	var next *string
+	var err error
+	if order == feedNewest {
+		var cursor *httpx.Cursor
+		if cursor, err = httpx.DecodeCursor(r.URL.Query().Get("cursor")); err == nil {
+			posts, next, err = h.listPosts(ctx, v, extra, nil, cursor, pageSize)
+		}
+	} else {
+		posts, next, err = h.rankedPosts(ctx, v, extra, order == feedMixedHome, r.URL.Query().Get("cursor"), pageSize)
+	}
+	if err != nil && err.Error() == "bad cursor" {
 		httpx.Error(w, http.StatusBadRequest, "bad_cursor", "That page link is not valid.")
 		return
 	}
-	posts, next, err := h.listPosts(ctx, v, extra, nil, cursor, pageSize)
 	if err != nil {
 		internalError(w)
 		return

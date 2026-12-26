@@ -89,6 +89,7 @@ export function Composer({ community, quote, onPosted }: { community?: string; q
   const [body, setBody] = useState("");
   const [media, setMedia] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
+  const [sensitive, setSensitive] = useState(false);
   const [target, setTarget] = useState(community ?? "");
   const [communities, setCommunities] = useState<Community[]>([]);
   const [busy, setBusy] = useState<"" | "upload" | "post">("");
@@ -127,13 +128,14 @@ export function Composer({ community, quote, onPosted }: { community?: string; q
     setError(null);
     setBusy("post");
     const { data, error } = await api.POST("/v1/posts", {
-      body: { body, media, tags, community: target || undefined, quoteOf: quote?.id },
+      body: { body, media, tags, community: target || undefined, quoteOf: quote?.id, sensitive },
     });
     setBusy("");
     if (error || !data) return setError(errorMessage(error));
     setBody("");
     setMedia([]);
     setTags([]);
+    setSensitive(false);
     onPosted?.(data);
   };
 
@@ -168,6 +170,14 @@ export function Composer({ community, quote, onPosted }: { community?: string; q
             </div>
           )}
           <TagPicker tags={tags} onChange={setTags} />
+          <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-stroke bg-bg px-3 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">Contains revealing content</span>
+              <span className="block text-xs text-muted">Swimwear, lingerie, sheer outfits and similar. Adults still see it normally; it&apos;s hidden from younger members. Nudity isn&apos;t allowed.</span>
+            </span>
+            <input type="checkbox" role="switch" checked={sensitive} onChange={(e) => setSensitive(e.target.checked)} className="peer sr-only" />
+            <span aria-hidden="true" className="relative mt-0.5 h-7 w-12 shrink-0 rounded-full bg-muted/40 transition peer-checked:bg-gold peer-focus-visible:ring-2 peer-focus-visible:ring-gold after:absolute after:top-1 after:left-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+          </label>
           {error && <Alert>{error}</Alert>}
           <div className="flex flex-wrap items-center gap-2">
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => addImages(e.target.files)} />

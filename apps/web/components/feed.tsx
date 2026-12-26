@@ -51,7 +51,11 @@ export function Feed({
     const page = await load(cursor).catch(() => undefined);
     setLoading(false);
     if (page) {
-      setItems((prev) => [...prev, ...page.items]);
+      // Mixed feeds can shift a little between pages (likes come in), so skip any post already shown.
+      setItems((prev) => {
+        const seen = new Set(prev.map((i) => i.post?.id).filter(Boolean));
+        return [...prev, ...page.items.filter((i) => !i.post || !seen.has(i.post.id))];
+      });
       setCursor(page.nextCursor ?? null);
     }
   };

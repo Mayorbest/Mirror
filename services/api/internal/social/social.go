@@ -19,6 +19,8 @@ type Handler struct {
 	Cfg config.Config
 	// PickAds returns up to n running ads for this viewer (wired to the ads package in main).
 	PickAds func(ctx context.Context, adult bool, n int) []any
+	// FindStores searches open stores for the search page (wired to the store package in main).
+	FindStores func(ctx context.Context, v *auth.Viewer, q string, n int) ([]any, error)
 }
 
 func (h *Handler) Routes(mux *http.ServeMux) {
@@ -50,6 +52,10 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/posts/{id}/bookmark", req(h.bookmark))
 	mux.HandleFunc("DELETE /v1/posts/{id}/bookmark", req(h.unbookmark))
 	mux.HandleFunc("GET /v1/me/bookmarks", req(h.myBookmarks))
+	mux.HandleFunc("POST /v1/posts/views", req(h.recordViews))
+	mux.HandleFunc("GET /v1/search", h.search)
+	mux.HandleFunc("GET /v1/me/content", req(h.getContentSettings))
+	mux.HandleFunc("PUT /v1/me/content", req(h.putContentSettings))
 	mux.HandleFunc("GET /v1/tags", h.popularTags)
 	mux.HandleFunc("GET /v1/tags/{tag}/posts", h.tagPosts)
 	mux.HandleFunc("POST /v1/posts/{id}/like", req(h.like))

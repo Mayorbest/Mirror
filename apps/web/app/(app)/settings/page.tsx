@@ -7,7 +7,7 @@ import { Icon, icons } from "@/components/icons";
 import { InstallApp } from "@/components/install-app";
 import { Modal } from "@/components/modal";
 import { Alert, Avatar, Button, Card, inputClass, PageTitle, Spinner } from "@/components/ui";
-import { type User } from "@/lib/api";
+import { api, errorMessage, type ContentSettings, type User } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { ThemePicker } from "@/components/theme";
 
@@ -61,6 +61,8 @@ function SettingsForm({ user }: { user: User }) {
         <InstallApp />
       </Card>
 
+      <RevealingSetting />
+
       <Card className="flex flex-col gap-3 p-6">
         <h2 className="font-heading text-lg font-semibold text-heading">Appearance</h2>
         <ThemePicker />
@@ -87,6 +89,43 @@ function SettingsForm({ user }: { user: User }) {
 
       <DeleteAccount username={user.username} />
     </div>
+  );
+}
+
+function RevealingSetting() {
+  const [s, setS] = useState<ContentSettings | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.GET("/v1/me/content").then(({ data }) => data && setS(data));
+  }, []);
+  if (!s) return null;
+  const change = async (on: boolean) => {
+    setError(null);
+    setS({ ...s, showRevealing: on });
+    const { data, error } = await api.PUT("/v1/me/content", { body: { showRevealing: on } });
+    if (error || !data) {
+      setS(s);
+      return setError(errorMessage(error));
+    }
+    setS(data);
+  };
+  return (
+    <Card className="flex flex-col gap-3 p-6 text-sm">
+      <h2 className="font-heading text-lg font-semibold text-heading">Revealing posts</h2>
+      {s.canChange ? (
+        <label className="flex cursor-pointer items-start gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Show posts tagged as revealing content</span>
+            <span className="block text-muted">Swimwear, lingerie, sheer outfits and similar, in your feeds and search. {s.ageGroup === "adult" ? "On unless you turn it off." : "Off until you turn it on."}</span>
+          </span>
+          <input type="checkbox" role="switch" checked={s.showRevealing} onChange={(e) => change(e.target.checked)} className="peer sr-only" />
+          <span aria-hidden="true" className="relative mt-0.5 h-7 w-12 shrink-0 rounded-full bg-muted/40 transition peer-checked:bg-gold peer-focus-visible:ring-2 peer-focus-visible:ring-gold after:absolute after:top-1 after:left-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+        </label>
+      ) : (
+        <p className="text-muted">Posts tagged as revealing content (swimwear, lingerie and similar) stay hidden until you&apos;re 16.</p>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </Card>
   );
 }
 

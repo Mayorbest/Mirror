@@ -362,7 +362,6 @@ ALTER TABLE posts
 ALTER TABLE posts DROP CONSTRAINT posts_check;
 ALTER TABLE posts ADD CONSTRAINT posts_has_content CHECK (body <> '' OR cardinality(media) > 0 OR is_quote);
 
-CREATE INDEX posts_tags_idx  ON posts USING gin (tags) WHERE deleted_at IS NULL;
 CREATE INDEX posts_quote_idx ON posts (quote_of) WHERE quote_of IS NOT NULL;
 
 CREATE FUNCTION bump_quote_count() RETURNS trigger AS $$
@@ -694,8 +693,33 @@ ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN
 ALTER TABLE notifications ADD COLUMN order_id uuid REFERENCES orders (id) ON DELETE CASCADE;
 
 -- ===== record that steps 1-8 are done =====
+-- Search, the "revealing content" tag and post views.
+
+-- Fast "contains" search on post text, usernames and display names.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX posts_body_trgm_idx ON posts USING gin (body gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX profiles_username_trgm_idx ON profiles USING gin ((username::text) gin_trgm_ops);
+CREATE INDEX profiles_display_name_trgm_idx ON profiles USING gin (display_name gin_trgm_ops);
+
+-- Revealing content (swimwear, lingerie, sheer outfits). Not blurred: hidden from
+-- under-16s, hidden from 16-17s unless they switch it on, shown to adults unless
+-- they switch it off. NULL show_revealing means "the default for my age".
+ALTER TABLE posts ADD COLUMN sensitive boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN show_revealing boolean;
+
+-- Views: one per signed-in person per post (the author's own views don't count).
+ALTER TABLE posts ADD COLUMN view_count integer NOT NULL DEFAULT 0;
+CREATE TABLE post_views (
+  post_id    uuid NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  viewer_id  uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (post_id, viewer_id)
+);
+
+-- Step 9 above.
+
 CREATE TABLE schema_migrations (version bigint NOT NULL PRIMARY KEY, dirty boolean NOT NULL);
-INSERT INTO schema_migrations VALUES (8, false);
+INSERT INTO schema_migrations VALUES (9, false);
 
 -- Should list 7 communities:
 SELECT name FROM communities ORDER BY name;
