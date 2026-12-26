@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, Field, inputClass } from "./ui";
 import { api, errorMessage, type Bank, type Store } from "@/lib/api";
+import { useCheckout } from "@/lib/checkout";
 
 /** Where a seller is paid. The name on the account is checked with the bank before saving. */
 export function PayoutCard({ store, onSaved }: { store: Store; onSaved: () => void }) {
@@ -13,14 +14,17 @@ export function PayoutCard({ store, onSaved }: { store: Store; onSaved: () => vo
   const [account, setAccount] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const checkout = useCheckout();
 
   useEffect(() => {
-    if (!editing || banks) return;
+    if (!editing || banks || !checkout?.enabled) return;
     api.GET("/v1/banks").then(({ data, error }) => {
       if (error) setBankError(errorMessage(error));
       else setBanks([...(data ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
     });
-  }, [editing, banks]);
+  }, [editing, banks, checkout]);
+
+  if (!checkout?.enabled) return null; // nothing to set up until checkout is switched on
 
   const save = async () => {
     setBusy(true);

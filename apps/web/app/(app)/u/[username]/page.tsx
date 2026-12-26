@@ -20,7 +20,9 @@ export default function ProfilePage() {
   const { user } = useSession();
   const router = useRouter();
   const [p, setP] = useState<Profile | null | undefined>(undefined);
-  const [tab, setTab] = useState<Tab>("posts");
+  // ?tab=saved opens Saved straight away (used by the "View saved posts" link).
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "saved" ? "saved" : "posts");
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -66,12 +68,12 @@ export default function ProfilePage() {
   const name = p.displayName || p.username;
   const joined = new Date(p.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   const websiteLabel = p.website?.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const tabs: { key: Tab; label: string; count?: number }[] = [
+  const tabs: { key: Tab; label: string; count?: number; icon?: string }[] = [
     { key: "posts", label: "Posts", count: p.posts },
     ...(p.storeSlug ? [{ key: "store" as const, label: "Store" }] : []),
     { key: "media", label: "Media" },
     { key: "communities", label: "Communities", count: p.communities },
-    ...(p.isMe ? [{ key: "saved" as const, label: "Saved" }] : []),
+    ...(p.isMe ? [{ key: "saved" as const, label: "Saved", icon: icons.bookmark }] : []),
   ];
 
   return (
@@ -161,8 +163,8 @@ export default function ProfilePage() {
           <div role="tablist" className="-mx-4 flex overflow-x-auto border-b border-stroke px-4 md:mx-0 md:px-0">
             {tabs.map((t) => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-                className={`shrink-0 px-4 py-3 text-sm ${tab === t.key ? "border-b-2 border-gold font-semibold text-heading" : "text-muted"}`}>
-                {t.label}{t.count !== undefined && <span className="ml-1.5 text-xs text-gold-text">{compact(t.count)}</span>}
+                className={`flex shrink-0 items-center gap-1.5 px-4 py-3 text-sm ${tab === t.key ? "border-b-2 border-gold font-semibold text-heading" : "text-muted"}`}>
+                {t.icon ? <Icon d={t.icon} size={15} filled={tab === t.key} /> : null}{t.label}{t.count !== undefined && <span className="ml-1.5 text-xs text-gold-text">{compact(t.count)}</span>}
               </button>
             ))}
           </div>

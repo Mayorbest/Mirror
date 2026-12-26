@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ageFrom, DobInput } from "@/components/dob-input";
 import { GoogleButton, WaitingForGuardian } from "@/components/auth-bits";
+import { PasswordInput } from "@/components/password-input";
 import { Alert, Button, Field, inputClass, Kicker } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -58,7 +59,7 @@ export default function SignUpPage() {
           <GoogleButton label="Sign up with Google" />
           <div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-stroke" />OR USE EMAIL<span className="h-px flex-1 bg-stroke" /></div>
           <Field label="EMAIL"><input className={inputClass} type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-          <Field label="PASSWORD" hint="At least 8 characters."><input className={inputClass} type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+          <Field label="PASSWORD" hint="At least 8 characters."><PasswordInput autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           <Field label="USERNAME" hint="Lowercase letters, numbers, _ and ."><input className={inputClass} autoComplete="username" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase().trim() })} /></Field>
           <Field label="DISPLAY NAME (OPTIONAL)"><input className={inputClass} autoComplete="name" maxLength={60} value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
           {error && <Alert>{error}</Alert>}

@@ -32,6 +32,7 @@ function PhotoGrid({ media, onOpen }: { media: string[]; onOpen: (i: number) => 
 
 export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post: Post; onDeleted?: () => void; linkToPost?: boolean }) {
   const { user } = useSession();
+  const [savedNote, setSavedNote] = useState(false);
   const router = useRouter();
   const [post, setPost] = useState(initial);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -62,10 +63,12 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
     if (needUser()) return;
     const next = !post.bookmarkedByMe;
     setPost((p) => ({ ...p, bookmarkedByMe: next }));
+    setSavedNote(next);
+    if (next) setTimeout(() => setSavedNote(false), 3500);
     const opts = { params: { path: { id: post.id } } };
     const { error } = next ? await api.POST("/v1/posts/{id}/bookmark", opts) : await api.DELETE("/v1/posts/{id}/bookmark", opts);
     if (error) setPost((p) => ({ ...p, bookmarkedByMe: !next }));
-    else flash(next ? "Saved to your profile" : "Removed from saved");
+    else if (!next) flash("Removed from saved");
   };
 
   const share = async () => {
@@ -187,7 +190,13 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
             <Icon d={icons.quote} size={18} />{post.quoteCount > 0 && compact(post.quoteCount)}
           </button>
         ) : null}
-        <div className="ml-auto flex">
+        <div className="relative ml-auto flex">
+          {savedNote && user && (
+            <Link href={`/u/${user.username}?tab=saved`} role="status"
+              className="absolute right-0 bottom-full z-10 mb-1 rounded-full bg-heading px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-bg shadow-lg">
+              Saved to your profile · <span className="underline">View</span>
+            </Link>
+          )}
           <button onClick={toggleBookmark} aria-pressed={post.bookmarkedByMe} aria-label={post.bookmarkedByMe ? "Remove from saved" : "Save post"}
             className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-bg ${post.bookmarkedByMe ? "text-gold-text" : ""}`}>
             <Icon d={icons.bookmark} size={18} filled={post.bookmarkedByMe} />

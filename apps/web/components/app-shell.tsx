@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Icon, icons } from "./icons";
@@ -11,18 +11,29 @@ import { Logo, LogoMark } from "./logo";
 function useUnread(enabled: boolean) {
   const [unread, setUnread] = useState(0);
   const pathname = usePathname();
+  // Check for new Activity only while Mirror is on screen: every 2 minutes, straight away when the
+  // person comes back to the app, and on page changes at most every 30 seconds. Each check is one
+  // server call, and calls count towards the hosting plan's monthly limit.
+  const lastCheck = useRef(0);
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    const load = () =>
-      api.GET("/v1/notifications").then(({ data }) => {
+    const load = (force = false) => {
+      if (document.visibilityState !== "visible") return;
+      if (!force && Date.now() - lastCheck.current < 30_000) return;
+      lastCheck.current = Date.now();
+      api.GET("/v1/notifications", { params: { query: { limit: 1 } } }).then(({ data }) => {
         if (!cancelled && data) setUnread(data.unread);
       });
+    };
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(() => load(true), 120_000);
+    const onShow = () => load(true);
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       cancelled = true;
       clearInterval(t);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [enabled, pathname]);
   return unread;
@@ -77,9 +88,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             key={l.href}
             href={l.href}
             title={l.label}
-            className={`relative flex items-center gap-3 rounded-lg px-3 py-3 text-sm ${active(l.href) ? "bg-white/10 font-medium" : "text-on-navy-muted hover:bg-white/5 hover:text-on-navy"}`}
+            aria-current={active(l.href) ? "page" : undefined}
+            className={`relative flex items-center gap-3 rounded-lg px-3 py-3 text-sm ${active(l.href) ? "bg-white/10 font-semibold text-gold" : "text-on-navy-muted hover:bg-white/5 hover:text-on-navy"}`}
           >
-            <Icon d={l.icon} />
+            {active(l.href) && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gold" />}
+            <Icon d={l.icon} filled={active(l.href) && FILLABLE.has(l.icon)} />
             <span className="hidden flex-1 lg:inline">{l.label}</span>
             {"badge" in l && l.badge ? (
               <span className="absolute top-1 right-1 rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-bold text-on-gold lg:static lg:px-2 lg:text-[11px]">{l.badge}</span>
@@ -133,8 +146,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             ) : (
               <Link key={t.label} href={t.href} aria-current={activeTab(t.href) ? "page" : undefined}
-                className={`relative flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px] font-semibold ${activeTab(t.href) ? "text-heading" : "text-muted"}`}>
-                <Icon d={t.icon} size={22} filled={false} />
+                className={`relative flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px] ${activeTab(t.href) ? "font-bold text-gold-text" : "font-semibold text-muted"}`}>
+                {activeTab(t.href) && <span aria-hidden="true" className="absolute -top-1.5 h-[3px] w-8 rounded-full bg-gold" />}
+                <Icon d={t.icon} size={22} filled={activeTab(t.href) && FILLABLE.has(t.icon)} />
                 {t.label}
                 {t.badge ? <span className="absolute top-0.5 right-[calc(50%-20px)] min-w-4 rounded-full bg-gold px-1 text-center text-[9px] leading-4 font-bold text-on-gold">{t.badge > 99 ? "99+" : t.badge}</span> : null}
               </Link>
@@ -147,3 +161,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 export { LogoMark };
+
+// Icons that look right filled in when their tab is active (outline-only shapes like the compass stay outlined).
+const FILLABLE = new Set([icons.home, icons.bell, icons.user, icons.bag, icons.shield]);

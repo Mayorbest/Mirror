@@ -20,14 +20,16 @@ export default function EditProfilePage() {
 
 const PRONOUNS = ["", "she/her", "he/him", "they/them"];
 
-function Section({ kicker, title, help, children }: { kicker: string; title: string; help?: string; children: React.ReactNode }) {
+function Section({ kicker, title, help, children }: { kicker?: string; title?: string; help?: string; children: React.ReactNode }) {
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-stroke px-5 pt-4 pb-3">
-        <Kicker>{kicker}</Kicker>
-        <h2 className="font-logo text-xl text-heading italic">{title}</h2>
-        {help && <p className="mt-0.5 text-xs text-muted">{help}</p>}
-      </div>
+      {(kicker || title) && (
+        <div className="border-b border-stroke px-5 pt-4 pb-3">
+          {kicker && <Kicker>{kicker}</Kicker>}
+          {title && <h2 className="font-logo text-xl text-heading italic">{title}</h2>}
+          {help && <p className="mt-0.5 text-xs text-muted">{help}</p>}
+        </div>
+      )}
       <div className="flex flex-col gap-4 p-5">{children}</div>
     </Card>
   );
@@ -95,17 +97,14 @@ function EditForm({ user }: { user: User }) {
       <div className="sticky top-[60px] z-10 -mx-4 flex items-center justify-between gap-3 border-b border-stroke bg-bg/95 px-4 py-3 backdrop-blur md:top-0 md:mx-0 md:rounded-card md:border md:bg-card/95 md:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Link href={`/u/${user.username}`} aria-label="Back to profile" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-stroke hover:bg-bg"><Icon d={icons.left} size={18} /></Link>
-          <div className="min-w-0">
-            <Kicker>Editing</Kicker>
-            <p className="truncate font-logo text-xl text-heading italic">Edit your profile</p>
-          </div>
+
         </div>
         <Button variant="gold" size="sm" onClick={save} disabled={busy !== ""}><Icon d={icons.check} size={14} /> {busy === "save" ? "Saving…" : "SAVE"}</Button>
       </div>
 
       {status && <Alert tone={status.tone}>{status.text}</Alert>}
 
-      <Section kicker="Visuals" title="Banner & profile photo" help="Banner: a wide photo works best (about 1500 × 500).">
+      <Section>
         <div className="relative">
           <button type="button" onClick={() => bannerRef.current?.click()} aria-label="Change banner"
             className="group relative block h-36 w-full overflow-hidden rounded-[12px] bg-cover bg-center md:h-44"

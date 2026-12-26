@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon, icons } from "@/components/icons";
 import { Lightbox } from "@/components/lightbox";
+import { PhotoCarousel } from "@/components/photo-carousel";
 import { ReportDialog } from "@/components/report-dialog";
 import { StoreLogo } from "@/components/shop";
 import { Alert, Avatar, Button, Card, EmptyState, inputClass, Spinner } from "@/components/ui";
@@ -21,7 +22,6 @@ export default function ProductPage() {
   const checkout = useCheckout();
   const [p, setP] = useState<Product | null | undefined>(undefined);
   const [store, setStore] = useState<Store | null>(null);
-  const [shown, setShown] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
   const [size, setSize] = useState<string | null>(null);
   const [report, setReport] = useState<ReportTarget>(null);
@@ -78,23 +78,7 @@ export default function ProductPage() {
 
       <div className="grid gap-6 md:grid-cols-[1.1fr_1fr] md:gap-8">
         {/* Photos */}
-        <div className="flex flex-col gap-2">
-          <button onClick={() => setViewer(shown)} className="relative aspect-[4/5] overflow-hidden rounded-card border border-stroke bg-field" aria-label="View photo full screen">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.images[shown]} alt={p.title} className={`h-full w-full object-cover ${soldOut ? "opacity-70 grayscale" : ""}`} />
-            {p.images.length > 1 && <span className="absolute right-3 bottom-3 rounded-full bg-ink/70 px-2.5 py-1 text-xs font-semibold text-bg">{shown + 1}/{p.images.length}</span>}
-          </button>
-          {p.images.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {p.images.map((src, i) => (
-                <button key={src} onClick={() => setShown(i)} aria-label={`Photo ${i + 1}`} className={`h-20 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${i === shown ? "border-gold" : "border-transparent opacity-70"}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <PhotoCarousel images={p.images} alt={p.title} dim={soldOut} onOpen={setViewer} />
 
         {/* Details */}
         <div className="flex flex-col gap-5">

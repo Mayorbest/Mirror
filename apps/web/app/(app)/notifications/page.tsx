@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon, icons } from "@/components/icons";
+import { LogoMark } from "@/components/logo";
 import { Avatar, EmptyState, Kicker, PageTitle, Spinner } from "@/components/ui";
 import { api, timeAgo, type Notification } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -97,7 +98,7 @@ export default function ActivityPage() {
         <p className="mt-1 text-sm text-muted">Comments, mentions, quotes, likes and what your communities are up to.</p>
       </div>
 
-      <div role="tablist" aria-label="Filter" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+      <div role="tablist" aria-label="Filter" className="chip-row -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 md:mx-0 md:flex-wrap md:px-0">
         {filters.map((f) => (
           <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => { setItems(null); setFilter(f.key); }}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${filter === f.key ? "border-heading bg-heading text-bg" : "border-stroke bg-field text-muted hover:text-ink"}`}>
@@ -127,14 +128,18 @@ export default function ActivityPage() {
                     <div className="relative shrink-0">
                       {n.actor ? (
                         <Avatar src={n.actor.avatarUrl} name={who!} size={40} />
+                      ) : n.kind === "order" || n.kind === "sale" ? (
+                        <span className={`flex h-10 w-10 items-center justify-center rounded-full text-white ${n.kind === "sale" ? "bg-gold" : "bg-navy"}`}><Icon d={n.kind === "sale" ? icons.store : icons.bag} size={18} /></span>
                       ) : (
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-navy font-logo text-sm text-white italic">M</span>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-navy text-white"><LogoMark size={16} /></span>
                       )}
                       <span className={`absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-card text-white ${style.bg}`}>
                         <Icon d={style.icon} size={10} filled={n.kind === "like"} />
                       </span>
                     </div>
                     <p className="min-w-0 flex-1 text-sm leading-5">
+                      {n.kind === "sale" && <span className="mr-1.5 rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold tracking-wide text-on-gold">SALE</span>}
+                      {n.kind === "order" && <span className="mr-1.5 rounded-full bg-navy px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">YOUR ORDER</span>}
                       {who ? <b>{who}</b> : null} {n.message}
                       {n.community && n.kind !== "join_request" && n.kind !== "join_approved" && !n.message.includes(n.community.name) && (
                         <span className="text-muted"> · {n.community.name}</span>

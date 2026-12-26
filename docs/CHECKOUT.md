@@ -68,11 +68,29 @@ switch a store to free delivery or pick-up.
 > On your PC, Flutterwave can't send webhooks to `localhost`, so the app checks the payment when the
 > buyer returns (and the **Check again** button). On Vercel, add the webhook too (below).
 
+## Mirror's money: what you can withdraw
+
+**Admin → Money** shows what sits in Mirror's Flutterwave balance and whose it is:
+- **Keep in the balance**: buyers' money for open orders plus payouts not sent yet. Never withdraw this.
+- **Mirror's earnings**: Mirror's fees on completed orders minus Flutterwave's charges (all time).
+
+Before live payments, set Flutterwave to **keep money in your Flutterwave balance** instead of sending it to
+your bank every day. Seller payouts are paid from that balance; if it's empty, they fail and wait.
+Then withdraw only Mirror's earnings to Mirror's bank account from the Flutterwave dashboard,
+leaving at least "Keep in the balance" plus a little extra for refunds.
+
+## The daily job (CRON_SECRET)
+
+Nothing to sign up for. `CRON_SECRET` is just a long random text you make up. Put it in Vercel's
+environment variables; Vercel then calls `/v1/cron/orders` once a day by itself (set in `vercel.json`)
+and sends that text so nobody else can trigger it. It releases money for orders whose 48 hours are up.
+On your PC the API does this every 2 minutes on its own, so `CRON_SECRET` can stay empty there.
+
 ## Going live later (after testing and the lawyer's go-ahead)
 
-In Vercel → Settings → Environment Variables (Production), add `FLW_SECRET_KEY` (start with the
-**test** key on the live site too, until you're ready), `FLW_WEBHOOK_HASH`, `PAYMENT_HOLD_MODE=ledger`,
-`CRON_SECRET`. Then in Flutterwave → **Settings → Webhooks**: URL `https://YOUR-SITE/v1/payments/flutterwave/webhook`,
+In Vercel → Settings → Environment Variables (Production), add `FLW_SECRET_KEY` (the **live** key:
+the API refuses to start on the live site with a test key, as a safety lock), `FLW_WEBHOOK_HASH`,
+`PAYMENT_HOLD_MODE=ledger` and `CRON_SECRET`. Keep the test key on your PC. Then in Flutterwave → **Settings → Webhooks**: URL `https://YOUR-SITE/v1/payments/flutterwave/webhook`,
 the same secret hash, and switch on retries. Vercel runs the daily release job by itself (`vercel.json` → crons).
 
 For real money: switch the keys to live ones, set Flutterwave to keep funds in your Flutterwave balance

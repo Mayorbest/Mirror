@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { GoogleButton, WaitingForGuardian } from "@/components/auth-bits";
+import { PasswordInput } from "@/components/password-input";
 import { Alert, Button, Field, inputClass, Kicker } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -53,7 +54,7 @@ function LoginForm() {
       <GoogleButton />
       <div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-stroke" />OR USE EMAIL<span className="h-px flex-1 bg-stroke" /></div>
       <Field label="EMAIL ADDRESS"><input className={inputClass} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-      <Field label="PASSWORD"><input className={inputClass} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+      <Field label="PASSWORD"><PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
       {error && <Alert>{error}</Alert>}
       <Button variant="gold" type="submit" disabled={busy}>{busy ? "Signing in…" : "SIGN IN →"}</Button>
       <p className="text-center text-sm text-muted">

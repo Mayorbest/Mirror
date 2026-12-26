@@ -68,7 +68,7 @@ function Shop() {
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search products and stores…" className={`${inputClass} rounded-full pl-11`} />
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <span className="text-muted">Sort</span>
+          <span className="shrink-0 text-muted">Sort</span>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={`${inputClass} w-auto rounded-full`}>
             <option value="new">Newest</option>
             <option value="price_low">Price: low to high</option>
@@ -77,7 +77,7 @@ function Shop() {
         </label>
       </div>
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" aria-label="Categories">
+      <div className="chip-row -mx-4 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:flex-wrap md:px-0" aria-label="Categories">
         <button className={chip(category === "")} onClick={() => setCategory("")}>All</button>
         {CATEGORIES.map((c) => (
           <button key={c.key} className={chip(category === c.key)} onClick={() => setCategory(c.key)}>{c.label}</button>
