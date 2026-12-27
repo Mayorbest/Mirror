@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { Icon, icons } from "./icons";
 import { Logo, LogoMark } from "./logo";
 import { Avatar } from "./ui";
+import { VerifiedTick } from "./verified";
 
 function useUnread(enabled: boolean) {
   const [unread, setUnread] = useState(0);
@@ -125,17 +126,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
         <header className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-navy px-3 text-on-navy md:hidden">
+          <Link href={user ? "/home" : "/"} aria-label="Mirror home" className="flex-1 pl-1"><Logo /></Link>
+          <Link href="/search" aria-label="Search" aria-current={pathname.startsWith("/search") ? "page" : undefined}
+            className={`flex h-11 w-11 items-center justify-center rounded-full ${pathname.startsWith("/search") ? "bg-gold/25 text-gold" : "bg-white/10"}`}>
+            <Icon d={icons.search} size={20} />
+          </Link>
           {user && (
             <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuAt(pathname)}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10">
               <Icon d={icons.menu} size={20} />
             </button>
           )}
-          <Link href={user ? "/home" : "/"} aria-label="Mirror home" className={`flex-1 ${user ? "" : "pl-1"}`}><Logo /></Link>
-          <Link href="/search" aria-label="Search" aria-current={pathname.startsWith("/search") ? "page" : undefined}
-            className={`flex h-11 w-11 items-center justify-center rounded-full ${pathname.startsWith("/search") ? "bg-gold/25 text-gold" : "bg-white/10"}`}>
-            <Icon d={icons.search} size={20} />
-          </Link>
           {!user && !loading && <Link href="/login" className="px-2 text-sm font-medium">Sign in</Link>}
         </header>
         {user && menuOpen && <SideMenu onClose={closeMenu} />}
@@ -194,11 +195,11 @@ function SideMenu({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" aria-label="Close menu" onClick={onClose} className="absolute inset-0 bg-navy/40" />
-      <div ref={panel} className="absolute inset-y-0 left-0 flex w-[min(300px,82vw)] flex-col gap-1 bg-card px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-2xl">
+      <div ref={panel} className="absolute inset-y-0 right-0 flex w-[min(300px,82vw)] flex-col gap-1 bg-card px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-2xl">
         <Link href={`/u/${user.username}`} onClick={onClose} className="mb-2 flex items-center gap-3 border-b border-stroke px-2 pb-4">
           <Avatar src={user.avatarUrl} name={name} size={48} />
           <span className="min-w-0">
-            <span className="block truncate font-heading font-semibold">{name}</span>
+            <span className="flex items-center gap-1 font-heading font-semibold"><span className="truncate">{name}</span><VerifiedTick kind={user.verified} size={15} /></span>
             <span className="block truncate text-xs text-muted">@{user.username}</span>
           </span>
         </Link>

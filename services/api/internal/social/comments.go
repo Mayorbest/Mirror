@@ -23,7 +23,7 @@ type Comment struct {
 
 // $1 post id, $2 viewer id
 const commentSelect = `
-SELECT c.id::text, c.post_id::text, c.parent_id::text, pr.username::text, pr.display_name, pr.avatar_url,
+SELECT c.id::text, c.post_id::text, c.parent_id::text, pr.username::text, pr.display_name, pr.avatar_url, pr.verified,
        c.body, (c.deleted_at IS NOT NULL OR u.status <> 'active'), c.created_at
 FROM comments c
 JOIN users u     ON u.id = c.author_id
@@ -35,7 +35,7 @@ WHERE c.post_id = $1::uuid
 
 func scanComment(row interface{ Scan(...any) error }) (Comment, error) {
 	var c Comment
-	err := row.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.Username, &c.Author.DisplayName, &c.Author.AvatarURL,
+	err := row.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.Username, &c.Author.DisplayName, &c.Author.AvatarURL, &c.Author.Verified,
 		&c.Body, &c.Deleted, &c.CreatedAt)
 	if c.Deleted {
 		c.Body = "" // removed comments keep their place in the thread, without the words

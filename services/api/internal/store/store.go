@@ -58,6 +58,7 @@ type Owner struct {
 	Username    string  `json:"username"`
 	DisplayName *string `json:"displayName"`
 	AvatarURL   *string `json:"avatarUrl"`
+	Verified    *string `json:"verified"`
 }
 
 type Store struct {
@@ -100,7 +101,7 @@ type PayoutAccount struct {
 const storeSelect = `
 SELECT s.id::text, s.slug::text, s.name, s.bio, s.logo_url, s.banner_url, s.location, s.delivery_note,
        s.returns_note, s.status, s.product_count, s.created_at,
-       pr.username::text, pr.display_name, pr.avatar_url, COALESCE(s.owner_id = $1::uuid, false),
+       pr.username::text, pr.display_name, pr.avatar_url, pr.verified, COALESCE(s.owner_id = $1::uuid, false),
        s.delivery_mode, s.fee_lagos_kobo, s.fee_other_kobo, s.pickup_available, s.pickup_note,
        s.payout_bank_name, s.payout_account_name, s.payout_account_number, s.fee_bps, s.founding_until
 FROM stores s
@@ -118,7 +119,7 @@ func scanStore(row interface{ Scan(...any) error }) (Store, error) {
 	var founding *time.Time
 	err := row.Scan(&s.ID, &s.Slug, &s.Name, &s.Bio, &s.LogoURL, &s.BannerURL, &s.Location, &s.DeliveryNote,
 		&s.ReturnsNote, &s.Status, &s.ProductCount, &s.CreatedAt,
-		&s.Owner.Username, &s.Owner.DisplayName, &s.Owner.AvatarURL, &s.IsMine,
+		&s.Owner.Username, &s.Owner.DisplayName, &s.Owner.AvatarURL, &s.Owner.Verified, &s.IsMine,
 		&s.DeliveryMode, &s.FeeLagosKobo, &s.FeeOtherKobo, &s.PickupAvailable, &s.PickupNote,
 		&bank, &acctName, &acct, &bps, &founding)
 	if s.IsMine {

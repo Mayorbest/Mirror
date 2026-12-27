@@ -43,7 +43,7 @@ func (h *Handler) getProfile(w http.ResponseWriter, r *http.Request) {
 	var id string
 	var blockedMe bool
 	err := h.DB.QueryRow(ctx, `
-		SELECT u.id::text, pr.username::text, pr.display_name, pr.avatar_url, pr.bio, pr.instagram, u.created_at,
+		SELECT u.id::text, pr.username::text, pr.display_name, pr.avatar_url, pr.verified, pr.bio, pr.instagram, u.created_at,
 		       pr.x_handle, pr.tiktok, pr.banner_url, pr.pronouns, pr.location, pr.website, pr.currently,
 		       pr.open_for_commissions, pr.badges,
 		       (SELECT count(*) FROM memberships m JOIN communities c ON c.id = m.community_id
@@ -59,7 +59,7 @@ func (h *Handler) getProfile(w http.ResponseWriter, r *http.Request) {
 		         AND (st.status = 'active' OR st.owner_id = $2::uuid))
 		FROM users u JOIN profiles pr ON pr.user_id = u.id
 		WHERE pr.username = $1 AND u.status = 'active'`, username(r), auth.ID(v), auth.AgeCap(v),
-	).Scan(&id, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Bio, &p.Instagram, &p.CreatedAt,
+	).Scan(&id, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Verified, &p.Bio, &p.Instagram, &p.CreatedAt,
 		&p.XHandle, &p.TikTok, &p.BannerURL, &p.Pronouns, &p.Location, &p.Website, &p.Currently,
 		&p.OpenForCommissions, &p.Badges, &p.Communities,
 		&p.Followers, &p.Following, &p.Posts, &p.IsFollowing, &p.IsBlocked, &blockedMe, &p.StoreSlug)

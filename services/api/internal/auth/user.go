@@ -15,6 +15,7 @@ type User struct {
 	DisplayName        *string   `json:"displayName"`
 	Bio                *string   `json:"bio"`
 	AvatarURL          *string   `json:"avatarUrl"`
+	Verified           *string   `json:"verified"`
 	Instagram          *string   `json:"instagram"`
 	XHandle            *string   `json:"xHandle"`
 	TikTok             *string   `json:"tiktok"`
@@ -39,7 +40,7 @@ func LoadUser(ctx context.Context, db *pgxpool.Pool, id string) (User, error) {
 	var u User
 	var dob time.Time
 	err := db.QueryRow(ctx, `
-		SELECT u.id::text, u.email::text, p.username::text, p.display_name, p.bio, p.avatar_url, p.instagram,
+		SELECT u.id::text, u.email::text, p.username::text, p.display_name, p.bio, p.avatar_url, p.verified, p.instagram,
 		       p.x_handle, p.tiktok, p.banner_url, p.pronouns, p.location, p.website, p.currently,
 		       p.open_for_commissions, p.badges,
 		       u.account_type, u.status, u.role, u.date_of_birth, u.created_at,
@@ -48,7 +49,7 @@ func LoadUser(ctx context.Context, db *pgxpool.Pool, id string) (User, error) {
 		       (SELECT slug::text FROM stores WHERE owner_id = u.id)
 		FROM users u JOIN profiles p ON p.user_id = u.id
 		WHERE u.id = $1::uuid`, id,
-	).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.Instagram,
+	).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.Verified, &u.Instagram,
 		&u.XHandle, &u.TikTok, &u.BannerURL, &u.Pronouns, &u.Location, &u.Website, &u.Currently,
 		&u.OpenForCommissions, &u.Badges,
 		&u.AccountType, &u.Status, &u.Role, &dob, &u.CreatedAt, &u.StrikeCount, &u.StoreSlug)

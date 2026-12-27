@@ -71,6 +71,8 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/notifications/read", req(h.markRead))
 
 	mux.HandleFunc("GET /v1/admin/communities", auth.RequireAdmin(h.adminCommunities))
+	mux.HandleFunc("GET /v1/admin/verified", auth.RequireAdmin(h.adminVerified))
+	mux.HandleFunc("PUT /v1/admin/users/{username}/verified", auth.RequireAdmin(h.setVerified))
 }
 
 // ProfileSummary is how a person appears next to their posts and comments.
@@ -78,6 +80,7 @@ type ProfileSummary struct {
 	Username    string  `json:"username"`
 	DisplayName *string `json:"displayName"`
 	AvatarURL   *string `json:"avatarUrl"`
+	Verified    *string `json:"verified"` // official | ceo | team | person, or null
 }
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

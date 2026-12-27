@@ -20,6 +20,7 @@ export type Ad = Schemas["Ad"];
 export type AdInput = Schemas["AdInput"];
 export type TagCount = Schemas["TagCount"];
 export type PersonResult = Schemas["PersonResult"];
+export type ProfileSummary = Schemas["ProfileSummary"];
 export type SearchResult = Schemas["SearchResult"];
 export type ContentSettings = Schemas["ContentSettings"];
 export type Member = Schemas["Member"];

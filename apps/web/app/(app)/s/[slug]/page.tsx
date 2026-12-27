@@ -9,6 +9,7 @@ import { NoProducts, ProductGrid, StoreLogo } from "@/components/shop";
 import { Alert, EmptyState, Spinner } from "@/components/ui";
 import { api, coverGradient, type Store } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { VerifiedTick } from "@/components/verified";
 
 export default function StorePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -54,7 +55,7 @@ export default function StorePage() {
           <div>
             <h1 className="font-heading text-2xl font-semibold text-heading md:text-3xl">{s.name}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-              <Link href={`/u/${s.owner.username}`} className="hover:underline">by @{s.owner.username}</Link>
+              <Link href={`/u/${s.owner.username}`} className="inline-flex items-center gap-1 hover:underline">by @{s.owner.username}<VerifiedTick kind={s.owner.verified} size={13} /></Link>
               {s.location && <span className="flex items-center gap-1"><Icon d={icons.pin} size={14} /> {s.location}</span>}
               <span>{s.productCount} {s.productCount === 1 ? "product" : "products"}</span>
             </p>

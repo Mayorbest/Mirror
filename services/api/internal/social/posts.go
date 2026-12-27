@@ -66,7 +66,7 @@ const pageSize = 20
 const postQuery = `
 SELECT p.id::text, p.body, p.media, p.tags, p.quote_of::text, p.is_quote, p.comments_locked,
        p.like_count, p.comment_count, p.quote_count, p.created_at,
-       pr.username::text, pr.display_name, pr.avatar_url,
+       pr.username::text, pr.display_name, pr.avatar_url, pr.verified,
        c.slug::text, c.name, c.visibility, c.allow_quotes,
        EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = $1::uuid),
        EXISTS (SELECT 1 FROM bookmarks bm WHERE bm.post_id = p.id AND bm.user_id = $1::uuid),
@@ -130,7 +130,7 @@ func (h *Handler) runPosts(ctx context.Context, v *auth.Viewer, sql string, args
 		var views int
 		if err := rows.Scan(&p.ID, &p.Body, &p.Media, &p.Tags, &p.quoteOf, &p.IsQuote, &p.CommentsLocked,
 			&p.LikeCount, &p.CommentCount, &p.QuoteCount, &p.CreatedAt,
-			&p.Author.Username, &p.Author.DisplayName, &p.Author.AvatarURL,
+			&p.Author.Username, &p.Author.DisplayName, &p.Author.AvatarURL, &p.Author.Verified,
 			&slug, &name, &visibility, &allowQuotes,
 			&p.LikedByMe, &p.BookmarkedByMe, &myRole, &p.IsMine, &p.Sensitive, &views); err != nil {
 			return nil, nil, err

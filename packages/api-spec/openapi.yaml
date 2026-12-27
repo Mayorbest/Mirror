@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -959,6 +959,30 @@ paths:
       responses:
         "204": { description: Done }
 
+  /v1/admin/verified:
+    get:
+      tags: [admin]
+      operationId: adminListVerified
+      summary: Everyone with a verified tick.
+      responses:
+        "200": { description: People, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ProfileSummary" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/admin/users/{username}/verified:
+    parameters:
+      - { name: username, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [admin]
+      operationId: adminSetVerified
+      summary: Give or remove a tick (null removes). Only one official and one ceo at a time.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { verified: { type: string, nullable: true, enum: [official, ceo, team, person, null] } } } } } }
+      responses:
+        "200": { description: Everyone with a tick, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ProfileSummary" } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /v1/admin/communities:
     get:
       tags: [admin]
@@ -1087,6 +1111,7 @@ components:
         displayName: { type: string, nullable: true }
         bio: { type: string, nullable: true }
         avatarUrl: { type: string, nullable: true }
+        verified: { type: string, nullable: true, enum: [official, ceo, team, person, null] }
         instagram: { type: string, nullable: true }
         xHandle: { type: string, nullable: true }
         tiktok: { type: string, nullable: true }
@@ -1134,6 +1159,7 @@ components:
         username: { type: string }
         displayName: { type: string, nullable: true }
         avatarUrl: { type: string, nullable: true }
+        verified: { type: string, nullable: true, enum: [official, ceo, team, person, null], description: "Verified tick: official (Mirror's account), ceo, team, person." }
 
     Profile:
       allOf:
@@ -1366,6 +1392,7 @@ components:
         username: { type: string }
         displayName: { type: string, nullable: true }
         avatarUrl: { type: string, nullable: true }
+        verified: { type: string, nullable: true, enum: [official, ceo, team, person, null], description: "Verified tick: official (Mirror's account), ceo, team, person." }
 
     Store:
       type: object

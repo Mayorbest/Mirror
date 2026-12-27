@@ -4,6 +4,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
 
@@ -36,4 +37,22 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
 	return pool, nil
+}
+
+// SchemaVersion is the database step this code needs (the highest number in
+// migrations/ and infra/neon-update-NNN.sql). Bump it with every new migration.
+const SchemaVersion = 10
+
+// CheckVersion logs a clear warning when the database is behind the code, which
+// otherwise shows up as "Something went wrong" on whichever screen needs the new parts.
+func CheckVersion(ctx context.Context, pool *pgxpool.Pool) {
+	var v int
+	if err := pool.QueryRow(ctx, `SELECT version FROM schema_migrations`).Scan(&v); err != nil {
+		slog.Warn("couldn't read the database version", "err", err)
+		return
+	}
+	if v < SchemaVersion {
+		slog.Warn(fmt.Sprintf("DATABASE IS OUT OF DATE: it is at step %d, this code needs step %d. "+
+			"Run infra/neon-update-%03d.sql (and any earlier ones) in Neon's SQL Editor.", v, SchemaVersion, v+1))
+	}
 }

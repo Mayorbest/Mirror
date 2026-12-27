@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, EmptyState, Field, inputClass, PageTitle, Spinner } from "@/components/ui";
 import { Modal } from "@/components/modal";
-import { api, errorMessage, naira, timeAgo, uploadImage, type Ad, type AdInput, type AdminCommunity, type AdminStore, type Order, type Report } from "@/lib/api";
+import { api, errorMessage, naira, type MoneySummary, timeAgo, uploadImage, type Ad, type AdInput, type AdminCommunity, type AdminStore, type Order, type ProfileSummary, type Report } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { VerifiedTick, VERIFIED_LABEL } from "@/components/verified";
 
 export default function AdminPage() {
   const { user, loading } = useSession();
   const router = useRouter();
-  const [tab, setTab] = useState<"reports" | "orders" | "ads" | "communities" | "stores">("reports");
+  const [tab, setTab] = useState<"reports" | "orders" | "money" | "ads" | "communities" | "stores" | "verified">("reports");
 
   useEffect(() => {
     if (!loading && user?.role !== "admin") router.replace("/home");
@@ -21,15 +22,15 @@ export default function AdminPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageTitle>Admin</PageTitle>
-      <div role="tablist" className="flex gap-1 border-b border-stroke">
-        {(["reports", "orders", "ads", "communities", "stores"] as const).map((t) => (
+      <div role="tablist" className="chip-row flex gap-1 overflow-x-auto border-b border-stroke">
+        {(["reports", "orders", "money", "ads", "communities", "stores", "verified"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={`px-4 py-3 text-sm capitalize ${tab === t ? "border-b-2 border-gold font-medium" : "text-muted"}`}>
+            className={`shrink-0 px-4 py-3 text-sm capitalize ${tab === t ? "border-b-2 border-gold font-medium" : "text-muted"}`}>
             {t}
           </button>
         ))}
       </div>
-      {tab === "reports" ? <Reports /> : tab === "orders" ? <Orders /> : tab === "ads" ? <Ads /> : tab === "stores" ? <Stores /> : <Communities />}
+      {tab === "reports" ? <Reports /> : tab === "orders" ? <Orders /> : tab === "money" ? <Money /> : tab === "ads" ? <Ads /> : tab === "stores" ? <Stores /> : tab === "verified" ? <Verified /> : <Communities />}
     </div>
   );
 }
@@ -388,5 +389,124 @@ function Resolve({ o, onClose, onDone }: { o: Order; onClose: () => void; onDone
         <Button onClick={send} disabled={busy || note.trim().length < 5}>{busy ? "Saving…" : "Confirm decision"}</Button>
       </div>
     </Modal>
+  );
+}
+
+function Money() {
+  const [m, setM] = useState<MoneySummary | null>(null);
+  useEffect(() => {
+    api.GET("/v1/admin/money").then(({ data }) => setM(data ?? null));
+  }, []);
+  if (!m) return <Spinner />;
+  const tile = (label: string, value: number, note: string, strong = false) => (
+    <Card className={`p-4 ${strong ? "border-gold/60 bg-gold-tint" : ""}`}>
+      <p className="font-heading text-2xl font-semibold text-heading">{naira(value)}</p>
+      <p className="text-sm font-semibold text-ink">{label}</p>
+      <p className="text-xs text-muted">{note}</p>
+    </Card>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      {m.testMode && <Alert tone="info">Test mode: these are sandbox numbers, not real money.</Alert>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {tile("Keep in the balance", m.mustKeepKobo, `Buyers' money for ${m.openOrders} open orders, plus payouts not sent yet. Never withdraw this.`)}
+        {tile("Mirror's earnings", m.earningsKobo, "Mirror's fees on completed orders, minus Flutterwave's charges. All time.", true)}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {tile("Held for open orders", m.heldKobo, "Waiting for delivery or the 48 hours")}
+        {tile("Owed to sellers", m.payoutsDueKobo, "Released, transfer not sent yet")}
+        {tile("Paid to sellers", m.paidOutKobo, "All time")}
+        {tile("Mirror's fees", m.feesKobo, `${m.completedOrders} completed orders`)}
+        {tile("Flutterwave's charges", m.gatewayFeesKobo, "Paid by Mirror on every payment")}
+        {tile("Refunded to buyers", m.refundedKobo, "All time")}
+      </div>
+      <Card className="flex flex-col gap-2 p-5 text-sm">
+        <h2 className="font-heading text-lg font-semibold text-heading">Withdrawing Mirror&apos;s money</h2>
+        <p>Everything buyers pay lands in Mirror&apos;s Flutterwave balance. Part of it belongs to sellers until their orders finish. You can move <b>Mirror&apos;s earnings</b> to Mirror&apos;s bank account from the Flutterwave dashboard, as long as the balance stays above <b>Keep in the balance</b> ({naira(m.mustKeepKobo)}), plus a little extra for refunds.</p>
+        <p className="text-muted">Earnings shown here are all time: subtract what you&apos;ve already withdrawn.</p>
+      </Card>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ verified ticks
+
+type Person = ProfileSummary;
+const TICKS = [
+  { value: "official", label: "Mirror (official account)" },
+  { value: "ceo", label: "Founder & CEO" },
+  { value: "team", label: "Mirror team" },
+  { value: "person", label: "Verified person" },
+] as const;
+
+function Verified() {
+  const [list, setList] = useState<Person[] | null>(null);
+  const [username, setUsername] = useState("");
+  const [tick, setTick] = useState<(typeof TICKS)[number]["value"]>("team");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.GET("/v1/admin/verified").then(({ data }) => setList(data ?? []));
+  }, []);
+
+  const save = async (name: string, verified: string | null) => {
+    setError(null);
+    setDone(null);
+    setBusy(true);
+    const { data, error } = await api.PUT("/v1/admin/users/{username}/verified", {
+      params: { path: { username: name.trim().replace(/^@/, "") } },
+      body: { verified: verified as Person["verified"] },
+    });
+    setBusy(false);
+    if (error || !data) return setError(errorMessage(error));
+    setList(data);
+    setDone(verified ? `@${name.replace(/^@/, "")} now has the ${VERIFIED_LABEL[verified as keyof typeof VERIFIED_LABEL]} tick.` : `Tick removed from @${name.replace(/^@/, "")}.`);
+    if (verified) setUsername("");
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-4 p-5">
+        <div>
+          <h2 className="font-heading text-lg font-semibold text-heading">Give a verified tick</h2>
+          <p className="text-sm text-muted">For Mirror&apos;s own account, the CEO and the founding team. Only one account can be the Mirror account and one the CEO.</p>
+        </div>
+        <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); if (username.trim()) save(username, tick); }}>
+          <label className="flex flex-1 flex-col gap-1.5 text-sm">
+            <span className="text-xs font-bold tracking-wide">USERNAME</span>
+            <input className={inputClass} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@username" autoCapitalize="none" autoComplete="off" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm sm:w-56">
+            <span className="text-xs font-bold tracking-wide">TICK</span>
+            <select className={inputClass} value={tick} onChange={(e) => setTick(e.target.value as typeof tick)}>
+              {TICKS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </label>
+          <Button type="submit" variant="gold" disabled={busy || !username.trim()}>{busy ? "Saving…" : "Give tick"}</Button>
+        </form>
+        <div className="flex items-center gap-2 text-sm text-muted">Preview: <VerifiedTick kind={tick} size={20} /> {VERIFIED_LABEL[tick]}</div>
+        {error && <Alert>{error}</Alert>}
+        {done && <Alert tone="success">{done}</Alert>}
+      </Card>
+
+      {list === null ? <Spinner /> : list.length === 0 ? (
+        <EmptyState title="No ticks yet">Give Mirror&apos;s account its tick first.</EmptyState>
+      ) : (
+        <Card className="divide-y divide-stroke">
+          {list.map((p) => (
+            <div key={p.username} className="flex items-center gap-3 px-4 py-3 text-sm">
+              <VerifiedTick kind={p.verified} size={22} />
+              <Link href={`/u/${p.username}`} className="min-w-0 flex-1 truncate hover:underline">
+                <b>{p.displayName || p.username}</b> <span className="text-muted">@{p.username}</span>
+              </Link>
+              <span className="hidden text-muted sm:inline">{p.verified ? VERIFIED_LABEL[p.verified as keyof typeof VERIFIED_LABEL] : ""}</span>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm(`Remove the tick from @${p.username}?`)) save(p.username, null); }}>Remove</Button>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
   );
 }

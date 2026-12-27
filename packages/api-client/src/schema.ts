@@ -1319,6 +1319,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/verified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone with a verified tick. */
+        get: operations["adminListVerified"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{username}/verified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Give or remove a tick (null removes). Only one official and one ceo at a time. */
+        put: operations["adminSetVerified"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/communities": {
         parameters: {
             query?: never;
@@ -1443,6 +1479,8 @@ export interface components {
             displayName?: string | null;
             bio?: string | null;
             avatarUrl?: string | null;
+            /** @enum {string|null} */
+            verified?: "official" | "ceo" | "team" | "person" | null;
             instagram?: string | null;
             xHandle?: string | null;
             tiktok?: string | null;
@@ -1489,6 +1527,11 @@ export interface components {
             username: string;
             displayName?: string | null;
             avatarUrl?: string | null;
+            /**
+             * @description Verified tick: official (Mirror's account), ceo, team, person.
+             * @enum {string|null}
+             */
+            verified?: "official" | "ceo" | "team" | "person" | null;
         };
         Profile: components["schemas"]["ProfileSummary"] & {
             bio?: string | null;
@@ -1713,6 +1756,11 @@ export interface components {
             username: string;
             displayName?: string | null;
             avatarUrl?: string | null;
+            /**
+             * @description Verified tick: official (Mirror's account), ceo, team, person.
+             * @enum {string|null}
+             */
+            verified?: "official" | "ceo" | "team" | "person" | null;
         };
         Store: {
             /** Format: uuid */
@@ -4588,6 +4636,60 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    adminListVerified: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"][];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetVerified: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    verified?: "official" | "ceo" | "team" | "person" | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Everyone with a tick */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSummary"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     adminListCommunities: {

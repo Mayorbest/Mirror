@@ -53,6 +53,7 @@ func run() error {
 		return err
 	}
 	defer db.Close()
+	database.CheckVersion(ctx, db)
 
 	mailer, err := mail.New(cfg.SMTPURL, cfg.EmailFrom)
 	if err != nil {

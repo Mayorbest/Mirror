@@ -14,6 +14,7 @@ import { QuotedPost } from "./quoted-post";
 import { ReportDialog } from "./report-dialog";
 import { RichText } from "./rich-text";
 import { Avatar, Card } from "./ui";
+import { VerifiedTick } from "./verified";
 
 function PhotoGrid({ media, onOpen }: { media: string[]; onOpen: (i: number) => void }) {
   if (media.length === 0) return null;
@@ -127,7 +128,7 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
       <div className="flex items-center gap-3 px-4 pt-4 pb-3">
         <Link href={`/u/${post.author.username}`}><Avatar src={post.author.avatarUrl} name={name} /></Link>
         <div className="min-w-0 flex-1">
-          <Link href={`/u/${post.author.username}`} className="block truncate font-heading font-semibold hover:underline">{name}</Link>
+          <Link href={`/u/${post.author.username}`} className="flex items-center gap-1 font-heading font-semibold hover:underline"><span className="truncate">{name}</span><VerifiedTick kind={post.author.verified} size={15} /></Link>
           <p className="truncate text-xs text-muted">
             @{post.author.username}
             {post.community && (

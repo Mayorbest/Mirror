@@ -9,6 +9,7 @@ import { ReportDialog } from "@/components/report-dialog";
 import { Alert, Avatar, Button, Card, EmptyState, Spinner } from "@/components/ui";
 import { api, errorMessage, timeAgo, type Comment, type Post } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { VerifiedTick } from "@/components/verified";
 
 const MAX_DEPTH = 3;
 
@@ -61,6 +62,7 @@ export default function PostPage() {
           <div className="min-w-0 flex-1">
             <p className="text-sm">
               <Link href={`/u/${c.author.username}`} className="font-medium hover:underline">{c.author.displayName || c.author.username}</Link>
+              <VerifiedTick kind={c.author.verified} size={13} />
               {c.author.username === post.author.username && (
                 <span className="ml-1.5 rounded bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">AUTHOR</span>
               )}

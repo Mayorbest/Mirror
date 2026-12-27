@@ -718,8 +718,18 @@ CREATE TABLE post_views (
 
 -- Step 9 above.
 
+-- Verified ticks shown next to a name: Mirror's own account, the CEO, the founding team,
+-- and (later) verified people. Set by a Mirror admin (Admin → Verified) or in SQL.
+ALTER TABLE profiles ADD COLUMN verified text CHECK (verified IN ('official', 'ceo', 'team', 'person'));
+-- Only one Mirror account and one CEO at a time.
+CREATE UNIQUE INDEX profiles_one_official ON profiles (verified) WHERE verified IN ('official', 'ceo');
+-- Verified stores come later (CAC or other papers, small fee).
+ALTER TABLE stores ADD COLUMN verified_at timestamptz;
+
+-- Step 10 above.
+
 CREATE TABLE schema_migrations (version bigint NOT NULL PRIMARY KEY, dirty boolean NOT NULL);
-INSERT INTO schema_migrations VALUES (9, false);
+INSERT INTO schema_migrations VALUES (10, false);
 
 -- Should list 7 communities:
 SELECT name FROM communities ORDER BY name;

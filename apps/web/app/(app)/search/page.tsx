@@ -9,8 +9,9 @@ import { PostCard } from "@/components/post-card";
 import { Avatar, Button, Card, EmptyState, Spinner } from "@/components/ui";
 import { JoinButton } from "@/components/community-card";
 import { StoreLogo } from "@/components/shop";
-import { api, compact, coverGradient, type Community, type PersonResult, type SearchResult, type Store, type TagCount } from "@/lib/api";
+import { api, compact, coverGradient, errorMessage, type Community, type PersonResult, type SearchResult, type Store, type TagCount } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { VerifiedTick } from "@/components/verified";
 
 const TABS = [
   { key: "top", label: "Top" },
@@ -118,18 +119,23 @@ function PostResults({ q }: { q: string }) {
 
 function Results({ q, tab, onMore }: { q: string; tab: Exclude<Tab, "posts">; onMore: (t: Tab) => void }) {
   const [data, setData] = useState<SearchResult | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    api.GET("/v1/search", { params: { query: { q, type: tab } } }).then(({ data }) => {
-      if (cancelled) return;
-      if (data) setData(data);
-      else setFailed(true);
-    });
+    api.GET("/v1/search", { params: { query: { q, type: tab } } })
+      .then(({ data, error, response }) => {
+        if (cancelled) return;
+        if (data) return setData(data);
+        if (response.status === 404 && process.env.NODE_ENV !== "production") {
+          return setFailed("The API doesn't know search yet. Stop it and start it again (pnpm api) so it runs the new code.");
+        }
+        setFailed(response.status >= 500 ? `${errorMessage(error)} (server error ${response.status})` : errorMessage(error));
+      })
+      .catch(() => !cancelled && setFailed("Can't reach Mirror. Check your connection and try again."));
     return () => { cancelled = true; };
   }, [q, tab]);
 
-  if (failed) return <EmptyState title="Couldn't search">Check your connection and try again.</EmptyState>;
+  if (failed) return <EmptyState title="Couldn't search">{failed}</EmptyState>;
   if (!data) return <Spinner />;
 
   if (tab === "people") {
@@ -210,7 +216,7 @@ function PersonRow({ person }: { person: PersonResult }) {
       <Link href={`/u/${person.username}`} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar src={person.avatarUrl} name={name} />
         <span className="min-w-0">
-          <span className="block truncate font-heading font-semibold">{name}</span>
+          <span className="flex items-center gap-1 font-heading font-semibold"><span className="truncate">{name}</span><VerifiedTick kind={person.verified} size={14} /></span>
           <span className="block truncate text-xs text-muted">@{person.username}{person.bio ? ` · ${person.bio}` : ""}</span>
         </span>
       </Link>

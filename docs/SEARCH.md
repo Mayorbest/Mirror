@@ -39,3 +39,9 @@ every refresh shuffles things a little. The order stays the same while you press
 page remembers its shuffle). After the last 30 days run out, older posts follow, newest first.
 Home "Following" stays newest first, so you never miss what people you follow just posted.
 To tune it, change the numbers in `services/api/internal/social/ranked.go`.
+
+## If search says "Couldn't search"
+1. Look at the terminal running `pnpm api`. If it says **DATABASE IS OUT OF DATE**, run the
+   `infra/neon-update-NNN.sql` file it names in Neon (on the same branch your `.env` points to).
+2. If the page says the API doesn't know search yet, stop the API (Ctrl+C) and start it again.
+3. A store only shows in search once it's open and has at least one product.

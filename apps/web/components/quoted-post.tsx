@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { timeAgo, type Post } from "@/lib/api";
 import { Avatar } from "./ui";
+import { VerifiedTick } from "./verified";
 
 /** The small card of a quoted post, shown inside a quote. */
 export function QuotedPost({ post, link = false }: { post: Post; link?: boolean }) {
@@ -10,7 +11,7 @@ export function QuotedPost({ post, link = false }: { post: Post; link?: boolean 
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 truncate text-xs text-muted">
           <Avatar src={post.author.avatarUrl} name={name} size={20} />
-          <b className="truncate text-ink">{name}</b> @{post.author.username} · {timeAgo(post.createdAt)}
+          <b className="truncate text-ink">{name}</b><VerifiedTick kind={post.author.verified} size={13} /> @{post.author.username} · {timeAgo(post.createdAt)}
         </p>
         {post.body && <p className="mt-1.5 line-clamp-3 text-sm leading-5 whitespace-pre-line">{post.body}</p>}
         {!post.body && post.isQuote && <p className="mt-1.5 text-sm text-muted italic">Reposted a post</p>}

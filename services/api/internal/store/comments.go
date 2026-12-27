@@ -41,7 +41,7 @@ func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(ctx, `
-		SELECT c.id::text, c.parent_id::text, pr.username::text, pr.display_name, pr.avatar_url,
+		SELECT c.id::text, c.parent_id::text, pr.username::text, pr.display_name, pr.avatar_url, pr.verified,
 		       c.author_id = s.owner_id, c.body, (c.deleted_at IS NOT NULL OR u.status <> 'active'), c.created_at
 		FROM product_comments c
 		JOIN products p  ON p.id = c.product_id
@@ -61,7 +61,7 @@ func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
 	list := []ProductComment{}
 	for rows.Next() {
 		var c ProductComment
-		if err := rows.Scan(&c.ID, &c.ParentID, &c.Author.Username, &c.Author.DisplayName, &c.Author.AvatarURL,
+		if err := rows.Scan(&c.ID, &c.ParentID, &c.Author.Username, &c.Author.DisplayName, &c.Author.AvatarURL, &c.Author.Verified,
 			&c.IsSeller, &c.Body, &c.Deleted, &c.CreatedAt); err != nil {
 			internalError(w)
 			return

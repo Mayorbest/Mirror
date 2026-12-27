@@ -12,6 +12,7 @@ import { ReportDialog } from "@/components/report-dialog";
 import { Avatar, Button, EmptyState, Spinner } from "@/components/ui";
 import { api, compact, coverGradient, type Community, type Post, type Profile } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { VerifiedTick } from "@/components/verified";
 
 type Tab = "posts" | "store" | "media" | "communities" | "saved";
 
@@ -109,7 +110,7 @@ export default function ProfilePage() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-baseline gap-x-3">
-            <h1 className="font-logo text-3xl text-heading italic">{name}</h1>
+            <h1 className="flex items-center gap-2 font-logo text-3xl text-heading italic">{name}<VerifiedTick kind={p.verified} size={22} /></h1>
             {p.pronouns && <span className="text-sm text-muted">{p.pronouns}</span>}
           </div>
           <p className="text-sm text-muted">@{p.username}</p>

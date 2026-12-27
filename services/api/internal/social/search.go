@@ -58,6 +58,8 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 	}
 	tag := cleanTag(word)
 
+	// Each part is searched on its own: if one fails (it's logged), the others still show.
+	failed := 0
 	peopleN, topicsN, groupsN := 30, 30, 30
 	if kind == "top" {
 		peopleN, topicsN, groupsN = 3, 6, 3
@@ -72,46 +74,46 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 			LIMIT $4`, likeEscape(word), groupsN)
 		if err != nil {
 			slog.Error("search communities", "err", err)
-			internalError(w)
-			return
+			failed++
+		} else {
+			out.Communities = list
 		}
-		out.Communities = list
 	}
 
 	if (kind == "top" || kind == "stores") && !tagOnly && h.FindStores != nil {
 		list, err := h.FindStores(ctx, v, word, groupsN)
 		if err != nil {
 			slog.Error("search stores", "err", err)
-			internalError(w)
-			return
+			failed++
+		} else {
+			out.Stores = list
 		}
-		out.Stores = list
 	}
 
 	if (kind == "top" || kind == "people") && !tagOnly {
 		rows, err := h.DB.Query(ctx, `
-			SELECT pr.username::text, pr.display_name, pr.avatar_url, pr.bio,
+			SELECT pr.username::text, pr.display_name, pr.avatar_url, pr.verified, pr.bio,
 			       EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $2::uuid AND f.followee_id = u.id),
 			       u.id = $2::uuid
 			FROM profiles pr JOIN users u ON u.id = pr.user_id AND u.status = 'active'
 			WHERE (pr.username::text ILIKE '%' || $1 || '%' OR pr.display_name ILIKE '%' || $1 || '%')
 			  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $2::uuid AND b.blocked_id = u.id)
 			                                        OR (b.blocker_id = u.id AND b.blocked_id = $2::uuid))
-			ORDER BY (pr.username::text ILIKE $1 || '%') DESC,
+			ORDER BY (pr.verified IN ('official', 'ceo', 'team')) DESC NULLS LAST, (pr.username::text ILIKE $1 || '%') DESC,
 			         (SELECT count(*) FROM follows f WHERE f.followee_id = u.id) DESC, pr.username
 			LIMIT $3`, likeEscape(word), auth.ID(v), peopleN)
 		if err != nil {
 			slog.Error("search people", "err", err)
-			internalError(w)
-			return
-		}
-		for rows.Next() {
-			var p PersonResult
-			if rows.Scan(&p.Username, &p.DisplayName, &p.AvatarURL, &p.Bio, &p.IsFollowing, &p.IsMe) == nil {
-				out.People = append(out.People, p)
+			failed++
+		} else {
+			for rows.Next() {
+				var p PersonResult
+				if rows.Scan(&p.Username, &p.DisplayName, &p.AvatarURL, &p.Verified, &p.Bio, &p.IsFollowing, &p.IsMe) == nil {
+					out.People = append(out.People, p)
+				}
 			}
+			rows.Close()
 		}
-		rows.Close()
 	}
 
 	if (kind == "top" || kind == "topics") && tag != "" {
@@ -126,16 +128,16 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 			likeEscape(tag), auth.AgeCap(v), tag, topicsN)
 		if err != nil {
 			slog.Error("search topics", "err", err)
-			internalError(w)
-			return
-		}
-		for rows.Next() {
-			var t TagCount
-			if rows.Scan(&t.Tag, &t.Count) == nil {
-				out.Topics = append(out.Topics, t)
+			failed++
+		} else {
+			for rows.Next() {
+				var t TagCount
+				if rows.Scan(&t.Tag, &t.Count) == nil {
+					out.Topics = append(out.Topics, t)
+				}
 			}
+			rows.Close()
 		}
-		rows.Close()
 	}
 
 	if kind == "top" || kind == "posts" {
@@ -159,13 +161,18 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		posts, next, err := h.listPosts(ctx, v, extra, args, cursor, limit)
 		if err != nil {
 			slog.Error("search posts", "err", err)
-			internalError(w)
-			return
+			failed++
+			posts, next = []Post{}, nil
 		}
 		out.Posts = PostPage{Items: posts, NextCursor: next}
 		if kind == "top" {
 			out.Posts.NextCursor = nil
 		}
+	}
+	if failed > 0 && kind != "top" {
+		// Only one part was asked for and it failed.
+		httpx.Error(w, http.StatusInternalServerError, "search_failed", "Search isn't working right now. Please try again in a moment.")
+		return
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }
