@@ -13,14 +13,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tags = post.tags.length ? ` · ${post.tags.map((t) => `#${t}`).join(" ")}` : "";
   const title = text ? `${name}: “${text}”` : `A look by ${name}`;
   const description = snippet(`${post.body || `A look shared by ${name}`}${tags} · Shared on Mirror, the home of fashion, culture and style.`);
-  const image = absolute(post.media[0] ?? post.author.avatarUrl);
+  const image = absolute(post.media[0] ?? post.video?.poster ?? post.author.avatarUrl);
   return {
     title: { absolute: `${title} | Mirror` },
     description,
     alternates: { canonical: `/p/${post.id}` },
     robots: post.indexable ? undefined : { index: false, follow: false },
     openGraph: { type: "article", title, description, url: `/p/${post.id}`, images: image ? [image] : undefined, publishedTime: post.createdAt, tags: post.tags },
-    twitter: { card: post.media.length ? "summary_large_image" : "summary", title, description, images: image ? [image] : undefined },
+    twitter: { card: post.media.length || post.video ? "summary_large_image" : "summary", title, description, images: image ? [image] : undefined },
   };
 }
 

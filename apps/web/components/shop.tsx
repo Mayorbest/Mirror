@@ -61,7 +61,10 @@ export function ProductCard({ p, showStore = true }: { p: Product; showStore?: b
       </div>
       <div className="min-w-0 px-0.5">
         <p className="truncate text-sm font-medium text-ink">{p.title}</p>
-        <p className="font-heading text-base font-semibold text-heading">{priceLabel(p)}</p>
+        <p className="flex items-baseline gap-2 font-heading text-base font-semibold text-heading">
+          {priceLabel(p)}
+          {p.rating.count > 0 && <span className="font-sans text-xs font-medium text-muted"><span className="text-gold">★</span> {p.rating.average.toFixed(1)} ({p.rating.count})</span>}
+        </p>
         {showStore && <p className="truncate text-xs text-muted">{p.store.name}</p>}
       </div>
     </Link>

@@ -29,6 +29,8 @@ export const icons = {
   right: "M9 18l6-6-6-6",
   download: "M12 3v12M7 10l5 5 5-5M5 21h14",
   edit: "M11 4H4v16h16v-7M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z",
+  video: "M3 6h12v12H3zM15 10l6-3.5v11L15 14",
+  play: "M8 5v14l11-7z",
   image: "M3 5h18v14H3zM8.5 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 19",
   hash: "M4 9h16M4 15h16M10 3L8 21M16 3l-2 18",
   check: "M5 13l4 4L19 7",

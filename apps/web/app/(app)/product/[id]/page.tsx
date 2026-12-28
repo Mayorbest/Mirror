@@ -10,6 +10,7 @@ import { ReportDialog } from "@/components/report-dialog";
 import { StoreLogo } from "@/components/shop";
 import { Alert, Avatar, Button, Card, EmptyState, inputClass, Spinner } from "@/components/ui";
 import { api, categoryLabel, errorMessage, measurementLabel, naira, priceLabel, stockLabel, timeAgo, type Product, type ProductComment, type Store } from "@/lib/api";
+import { RatingBadge, Reviews } from "@/components/reviews";
 import { useCheckout } from "@/lib/checkout";
 import { useSession } from "@/lib/session";
 
@@ -85,6 +86,7 @@ export default function ProductPage() {
           <div>
             <Link href={`/shop?category=${p.category}`} className="text-xs font-bold tracking-wide text-gold-text uppercase">{categoryLabel(p.category)}</Link>
             <h1 className="mt-1 font-heading text-2xl font-semibold text-heading md:text-3xl">{p.title}</h1>
+            <div className="mt-1"><RatingBadge rating={p.rating} href="#reviews" /></div>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <p className="font-heading text-2xl font-semibold text-heading">{chosen ? naira(chosen.priceKobo) : priceLabel(p)}</p>
               {label && <span className={`rounded-full px-3 py-1 text-xs font-bold ${soldOut ? "bg-ink text-bg" : "bg-gold-tint text-gold-text"}`}>{label}</span>}
@@ -185,6 +187,8 @@ export default function ProductPage() {
           )}
         </div>
       )}
+
+      <Reviews productId={p.id} onRating={(rating) => setP((x) => (x ? { ...x, rating } : x))} />
 
       <Questions product={p} onCount={(n) => setP((x) => (x ? { ...x, commentCount: n } : x))} onReport={setReport} />
 

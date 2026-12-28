@@ -55,6 +55,7 @@ function LoginForm() {
       <div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-stroke" />OR USE EMAIL<span className="h-px flex-1 bg-stroke" /></div>
       <Field label="EMAIL ADDRESS"><input className={inputClass} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
       <Field label="PASSWORD"><PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+      <Link href={`/forgot${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="-mt-3 self-end text-sm text-gold-text hover:underline">Forgot password?</Link>
       {error && <Alert>{error}</Alert>}
       <Button variant="gold" type="submit" disabled={busy}>{busy ? "Signing in…" : "SIGN IN →"}</Button>
       <p className="text-center text-sm text-muted">

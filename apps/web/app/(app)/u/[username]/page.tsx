@@ -30,8 +30,14 @@ export default function ProfilePage() {
   const [copied, setCopied] = useState(false);
 
   const reload = useCallback(() => {
-    api.GET("/v1/users/{username}", { params: { path: { username } } }).then(({ data }) => setP(data ?? null));
-  }, [username]);
+    api.GET("/v1/users/{username}", { params: { path: { username } } }).then(async ({ data }) => {
+      if (data) return setP(data);
+      // "@mayorwears" in a post links here; if no person has that name but a store does, open the store.
+      const store = await api.GET("/v1/stores/{slug}", { params: { path: { slug: username } } });
+      if (store.data) return router.replace(`/s/${store.data.slug}`);
+      setP(null);
+    });
+  }, [username, router]);
   useEffect(reload, [reload]);
 
   const follow = async () => {

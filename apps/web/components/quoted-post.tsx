@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon, icons } from "./icons";
 import { timeAgo, type Post } from "@/lib/api";
 import { Avatar } from "./ui";
 import { VerifiedTick } from "./verified";
@@ -19,6 +20,15 @@ export function QuotedPost({ post, link = false }: { post: Post; link?: boolean 
       {post.media[0] && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={post.media[0]} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+      )}
+      {post.video && (
+        <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-navy text-white" aria-label="Video">
+          {post.video.poster && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={post.video.poster} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+          <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-navy/70"><Icon d={icons.play} size={14} /></span>
+        </span>
       )}
     </div>
   );

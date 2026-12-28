@@ -36,6 +36,7 @@ export default function GuidelinesPage() {
         <li>No counterfeit or copied designs for sale.</li>
         <li>Don&apos;t pretend to be someone else or another brand.</li>
         <li>Don&apos;t lie about your age.</li>
+        <li>Reviews must be honest and about the product. No fake reviews, no reviewing your own store from another account, and no paying or being paid for reviews. Sellers can reply, but can&apos;t ask buyers to change a review for money or favours.</li>
       </ul>
 
       <h2>5. Credit the makers</h2>

@@ -16,6 +16,16 @@ import { RichText } from "./rich-text";
 import { Avatar, Card } from "./ui";
 import { VerifiedTick } from "./verified";
 
+/** A post's video: shows its cover until tapped, loads nothing until then (saves data). */
+function PostVideoPlayer({ video }: { video: NonNullable<Post["video"]> }) {
+  return (
+    <div className="mt-3 bg-black">
+      <video src={video.url} poster={video.poster ?? undefined} controls playsInline preload={video.poster ? "none" : "metadata"}
+        className="mx-auto max-h-[75vh] w-full" aria-label={`Video, ${video.seconds} seconds`} />
+    </div>
+  );
+}
+
 function PhotoGrid({ media, onOpen }: { media: string[]; onOpen: (i: number) => void }) {
   if (media.length === 0) return null;
   const many = media.length > 1;
@@ -219,6 +229,7 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
       </div>
 
       <PhotoGrid media={post.media} onOpen={setViewing} />
+      {post.video && <PostVideoPlayer video={post.video} />}
       {post.body && (
         <p className="px-4 pt-3 text-[15px] leading-6">
           {linkToPost ? (

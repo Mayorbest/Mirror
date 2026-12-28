@@ -37,6 +37,7 @@ export default async function Layout({ params, children }: Props) {
           "@context": "https://schema.org", "@type": "Product", name: p.title, description: p.description ?? undefined,
           image: p.images.map((i) => absolute(i)), category: p.category, url: `${SITE_URL}/product/${p.id}`,
           brand: { "@type": "Brand", name: p.store.name },
+          aggregateRating: p.rating.count > 0 ? { "@type": "AggregateRating", ratingValue: p.rating.average, reviewCount: p.rating.count, bestRating: 5, worstRating: 1 } : undefined,
           offers: {
             "@type": p.minPriceKobo === p.maxPriceKobo ? "Offer" : "AggregateOffer",
             priceCurrency: "NGN",
