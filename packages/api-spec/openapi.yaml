@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.9.0
+  version: 0.11.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -83,6 +83,29 @@ paths:
       responses:
         "200": { description: Signed in, cookies set, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/password/forgot:
+    post:
+      tags: [auth]
+      operationId: forgotPassword
+      summary: Email a one-time link to reset the password (valid for an hour). Same answer whether or not the email has an account.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      responses:
+        "200": { description: Sent if the account exists, content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /v1/auth/password/reset:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      summary: Set a new password with the emailed link. Signs out every other device and signs this one in.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 8 } } } } } }
+      responses:
+        "200": { description: Password changed and signed in, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
@@ -397,6 +420,24 @@ paths:
       responses:
         "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/media/video:
+    get:
+      tags: [posts]
+      operationId: videoStatus
+      summary: Whether video uploads are switched on, and the limits.
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { type: object, required: [enabled, maxBytes, maxSeconds], properties: { enabled: { type: boolean }, maxBytes: { type: integer }, maxSeconds: { type: integer } } } } } }
+    post:
+      tags: [posts]
+      operationId: videoUploadLink
+      summary: A 15-minute link to PUT one video straight to storage (that exact size and type).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [contentType, size], properties: { contentType: { type: string, enum: [video/mp4, video/quicktime, video/webm] }, size: { type: integer, maximum: 52428800 } } } } } }
+      responses:
+        "200": { description: Upload link, content: { application/json: { schema: { type: object, required: [uploadUrl, url, headers], properties: { uploadUrl: { type: string }, url: { type: string }, headers: { type: object, additionalProperties: { type: string } } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { description: Video uploads aren't set up }
 
   /v1/sitemap:
     get:
@@ -763,6 +804,60 @@ paths:
         "201": { description: Posted, content: { application/json: { schema: { $ref: "#/components/schemas/ProductComment" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/products/{id}/reviews:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [store]
+      operationId: listReviews
+      summary: The product's rating, star breakdown, your review and the newest 100 reviews.
+      responses:
+        "200": { description: Reviews, content: { application/json: { schema: { $ref: "#/components/schemas/ReviewList" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/products/{id}/reviews/me:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [store]
+      operationId: saveReview
+      summary: Write or change your review (not on your own products).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        "200": { description: Reviews, content: { application/json: { schema: { $ref: "#/components/schemas/ReviewList" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [store]
+      operationId: deleteMyReview
+      responses:
+        "200": { description: Reviews, content: { application/json: { schema: { $ref: "#/components/schemas/ReviewList" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/product-reviews/{id}/reply:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [store]
+      operationId: replyToReview
+      summary: The seller's reply to a review (empty removes it).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reply], properties: { reply: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        "200": { description: Reviews, content: { application/json: { schema: { $ref: "#/components/schemas/ReviewList" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/product-reviews/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [admin]
+      operationId: adminDeleteReview
+      responses:
+        "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /v1/product-comments/{id}:
     parameters: [{ $ref: "#/components/parameters/Id" }]
@@ -1303,6 +1398,14 @@ components:
         tags: { type: array, items: { type: string }, description: "Up to 5, like fyb or asoebi. #hashtags in the body are added too." }
         quoteOf: { type: string, format: uuid, description: The post being quoted. Body can then be empty (a repost). }
         sensitive: { type: boolean, description: "Revealing content (swimwear, lingerie, sheer). Not blurred: hidden from under-16s, and from 16-17s unless they opt in." }
+        video:
+          type: object
+          required: [url, seconds]
+          description: One video instead of photos. Upload it first with POST /v1/media/video.
+          properties:
+            url: { type: string }
+            poster: { type: string, description: A still from the video, uploaded as an image. }
+            seconds: { type: integer, minimum: 1, maximum: 60 }
 
     Post:
       type: object
@@ -1326,6 +1429,7 @@ components:
         sensitive: { type: boolean, description: Tagged as revealing content. }
         viewCount: { type: integer, nullable: true, description: How many people have seen it. Only sent to the author. }
         indexable: { type: boolean, description: May appear on Google (adult author, public, not revealing). }
+        video: { allOf: [{ $ref: "#/components/schemas/PostVideo" }], nullable: true, description: A post has photos or one video, never both. }
         canQuote: { type: boolean }
         canModerate: { type: boolean, description: You're a moderator of its community or a site admin. }
         isMine: { type: boolean }
@@ -1420,6 +1524,7 @@ components:
         bio: { type: string, nullable: true }
         logoUrl: { type: string, nullable: true }
         bannerUrl: { type: string, nullable: true }
+        rating: { $ref: "#/components/schemas/Rating" }
         location: { type: string, nullable: true }
         deliveryNote: { type: string, nullable: true }
         returnsNote: { type: string, nullable: true }
@@ -1505,7 +1610,7 @@ components:
 
     Product:
       type: object
-      required: [id, title, priceKobo, category, sizeType, options, measurements, minPriceKobo, maxPriceKobo, madeToOrder, deliveryDays, images, visible, saveCount, commentCount, store, isMine, canModerate, savedByMe, notifyMe, createdAt, updatedAt]
+      required: [id, title, priceKobo, category, sizeType, options, measurements, minPriceKobo, maxPriceKobo, madeToOrder, deliveryDays, images, visible, saveCount, rating, commentCount, store, isMine, canModerate, savedByMe, notifyMe, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -1523,6 +1628,7 @@ components:
         images: { type: array, items: { type: string } }
         visible: { type: boolean }
         saveCount: { type: integer }
+        rating: { $ref: "#/components/schemas/Rating" }
         commentCount: { type: integer }
         store: { $ref: "#/components/schemas/StoreRef" }
         isMine: { type: boolean }
@@ -1555,6 +1661,48 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Product" } }
         nextCursor: { type: string, nullable: true }
+
+    PostVideo:
+      type: object
+      required: [url, seconds]
+      properties:
+        url: { type: string }
+        poster: { type: string, nullable: true }
+        seconds: { type: integer }
+
+    Rating:
+      type: object
+      required: [average, count]
+      properties:
+        average: { type: number, description: "0 when there are no reviews; one decimal place." }
+        count: { type: integer }
+
+    Review:
+      type: object
+      required: [id, author, rating, body, verifiedBuyer, isMine, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        author: { $ref: "#/components/schemas/StoreOwner" }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string }
+        verifiedBuyer: { type: boolean, description: Received this product through a Mirror order. }
+        sellerReply: { type: string, nullable: true }
+        repliedAt: { type: string, format: date-time, nullable: true }
+        isMine: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ReviewList:
+      type: object
+      required: [rating, breakdown, reviews, canReview, canReply, canModerate]
+      properties:
+        rating: { $ref: "#/components/schemas/Rating" }
+        breakdown: { type: array, items: { type: integer }, minItems: 5, maxItems: 5, description: "Counts of 1★ to 5★." }
+        reviews: { type: array, items: { $ref: "#/components/schemas/Review" } }
+        mine: { allOf: [{ $ref: "#/components/schemas/Review" }], nullable: true }
+        canReview: { type: boolean, description: True only for someone who received this product through a Mirror order. }
+        canReply: { type: boolean }
+        canModerate: { type: boolean }
 
     ProductComment:
       type: object

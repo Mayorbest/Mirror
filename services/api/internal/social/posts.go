@@ -40,6 +40,7 @@ type Post struct {
 	Sensitive        bool           `json:"sensitive"` // "revealing content": hidden from younger viewers, never blurred
 	ViewCount        *int           `json:"viewCount"` // only filled in for the author
 	Indexable        bool           `json:"indexable"` // may appear on Google: adult author, public, not revealing
+	Video            *PostVideo     `json:"video"`     // a post has photos or one video, never both
 	CanQuote         bool           `json:"canQuote"`
 	CanModerate      bool           `json:"canModerate"` // community moderator/owner or site admin
 	IsMine           bool           `json:"isMine"`
@@ -74,7 +75,8 @@ SELECT p.id::text, p.body, p.media, p.tags, p.quote_of::text, p.is_quote, p.comm
        (SELECT m.role FROM memberships m WHERE m.community_id = c.id AND m.user_id = $1::uuid AND m.status = 'active'),
        COALESCE(p.author_id = $1::uuid, false), p.sensitive, p.view_count,
        COALESCE(u.date_of_birth <= current_date - interval '18 years' AND NOT p.sensitive
-        AND (c.id IS NULL OR (c.visibility = 'public' AND c.min_age = 13)), false)
+        AND (c.id IS NULL OR (c.visibility = 'public' AND c.min_age = 13)), false),
+       p.video_url, p.video_poster, p.video_seconds
 FROM posts p
 JOIN users u     ON u.id = p.author_id AND u.status = 'active'
 JOIN profiles pr ON pr.user_id = p.author_id
@@ -131,11 +133,13 @@ func (h *Handler) runPosts(ctx context.Context, v *auth.Viewer, sql string, args
 		var slug, name, visibility, myRole *string
 		var allowQuotes *bool
 		var views int
+		var vURL, vPoster *string
+		var vSeconds *int
 		if err := rows.Scan(&p.ID, &p.Body, &p.Media, &p.Tags, &p.quoteOf, &p.IsQuote, &p.CommentsLocked,
 			&p.LikeCount, &p.CommentCount, &p.QuoteCount, &p.CreatedAt,
 			&p.Author.Username, &p.Author.DisplayName, &p.Author.AvatarURL, &p.Author.Verified,
 			&slug, &name, &visibility, &allowQuotes,
-			&p.LikedByMe, &p.BookmarkedByMe, &myRole, &p.IsMine, &p.Sensitive, &views, &p.Indexable); err != nil {
+			&p.LikedByMe, &p.BookmarkedByMe, &myRole, &p.IsMine, &p.Sensitive, &views, &p.Indexable, &vURL, &vPoster, &vSeconds); err != nil {
 			return nil, nil, err
 		}
 		if slug != nil && name != nil && visibility != nil {
@@ -143,6 +147,12 @@ func (h *Handler) runPosts(ctx context.Context, v *auth.Viewer, sql string, args
 		}
 		if p.IsMine {
 			p.ViewCount = &views
+		}
+		if vURL != nil {
+			p.Video = &PostVideo{URL: *vURL, Poster: vPoster}
+			if vSeconds != nil {
+				p.Video.Seconds = *vSeconds
+			}
 		}
 		if p.Media == nil {
 			p.Media = []string{}
@@ -230,7 +240,7 @@ func (h *Handler) writePage(w http.ResponseWriter, r *http.Request, extra string
 var (
 	tagRe      = regexp.MustCompile(`^[a-z0-9_]{1,30}$`)
 	hashtagRe  = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_&/])#([\p{L}\p{N}_]{1,30})`)
-	mentionRe  = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_@./])@([a-zA-Z0-9_.]{3,30})`)
+	mentionRe  = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_@./])@([a-zA-Z0-9_.-]{3,40})`) // people (@ada_k) and stores (@mayor-wears)
 	maxTags    = 5
 	maxMention = 10
 )
@@ -264,12 +274,13 @@ func collectTags(picked []string, body string) []string {
 	return out
 }
 
-// mentionedUsernames returns the distinct @usernames in text, up to ten.
+// mentionedUsernames returns the distinct @names in text, up to ten: usernames, or store
+// link names (which may have hyphens). A person's username wins when both match.
 func mentionedUsernames(text string) []string {
 	out := []string{}
 	seen := map[string]bool{}
 	for _, m := range mentionRe.FindAllStringSubmatch(text, -1) {
-		u := strings.ToLower(strings.TrimRight(m[1], "."))
+		u := strings.ToLower(strings.TrimRight(m[1], ".-"))
 		if len(u) >= 3 && !seen[u] && len(out) < maxMention {
 			seen[u] = true
 			out = append(out, u)
@@ -312,6 +323,31 @@ func (h *Handler) notifyMentions(ctx context.Context, text, actorID, postID, whe
 	for _, id := range ids {
 		notify.Send(ctx, h.DB, id, actorID, postID, "mention", "mentioned you in "+where)
 	}
+
+	// @store-name: tell the store's owner (unless a person has that username, or the owner wrote it).
+	rows, err = h.DB.Query(ctx, `
+		SELECT s.owner_id::text, s.name FROM stores s JOIN users u ON u.id = s.owner_id AND u.status = 'active'
+		WHERE s.slug = ANY($1::citext[]) AND s.status = 'active' AND s.owner_id <> $2::uuid
+		  AND NOT EXISTS (SELECT 1 FROM profiles pr WHERE pr.username = s.slug)
+		  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = s.owner_id AND b.blocked_id = $2::uuid)
+		                                           OR (b.blocker_id = $2::uuid AND b.blocked_id = s.owner_id))`,
+		names, actorID)
+	if err != nil {
+		slog.Error("store mentions", "err", err)
+		return
+	}
+	type ownerStore struct{ owner, name string }
+	stores := []ownerStore{}
+	for rows.Next() {
+		var o ownerStore
+		if rows.Scan(&o.owner, &o.name) == nil {
+			stores = append(stores, o)
+		}
+	}
+	rows.Close()
+	for _, o := range stores {
+		notify.Send(ctx, h.DB, o.owner, actorID, postID, "mention", "mentioned your store "+o.name+" in "+where)
+	}
 }
 
 // ---------------------------------------------------------------- handlers
@@ -333,6 +369,13 @@ func (h *Handler) getPost(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, p)
 }
 
+// PostVideo is a post's video, stored in Cloudflare R2.
+type PostVideo struct {
+	URL     string  `json:"url"`
+	Poster  *string `json:"poster"` // a still from the video, shown before it plays
+	Seconds int     `json:"seconds"`
+}
+
 func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Body      string   `json:"body"`
@@ -341,6 +384,11 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 		Tags      []string `json:"tags"`
 		QuoteOf   string   `json:"quoteOf"`
 		Sensitive bool     `json:"sensitive"`
+		Video     *struct {
+			URL     string `json:"url"`
+			Poster  string `json:"poster"`
+			Seconds int    `json:"seconds"`
+		} `json:"video"`
 	}
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
@@ -358,9 +406,32 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 	case len(req.Tags) > 20:
 		httpx.Error(w, http.StatusBadRequest, "too_many_tags", "Add up to 5 tags.")
 		return
-	case req.Body == "" && len(req.Media) == 0 && req.QuoteOf == "":
+	case req.Body == "" && len(req.Media) == 0 && req.Video == nil && req.QuoteOf == "":
 		httpx.Error(w, http.StatusBadRequest, "empty", "Write something or add a photo.")
 		return
+	case req.Video != nil && len(req.Media) > 0:
+		httpx.Error(w, http.StatusBadRequest, "video_and_photos", "A post can have photos or one video, not both.")
+		return
+	}
+	var videoURL, videoPoster *string
+	var videoSeconds *int
+	if req.Video != nil {
+		if req.Video.Seconds < 1 || req.Video.Seconds > media.MaxVideoSeconds {
+			httpx.Error(w, http.StatusBadRequest, "video_too_long", "Videos can be up to 60 seconds.")
+			return
+		}
+		if req.Video.Poster != "" && !media.Allowed(h.Cfg.MediaPrefixes(), req.Video.Poster) {
+			httpx.Error(w, http.StatusBadRequest, "bad_media", "Upload the video's cover image first.")
+			return
+		}
+		if msg := h.Videos.CheckVideo(ctx, v.ID, req.Video.URL); msg != "" {
+			httpx.Error(w, http.StatusBadRequest, "bad_video", msg)
+			return
+		}
+		videoURL, videoSeconds = &req.Video.URL, &req.Video.Seconds
+		if req.Video.Poster != "" {
+			videoPoster = &req.Video.Poster
+		}
 	}
 	for _, m := range req.Media {
 		if !media.Allowed(h.Cfg.MediaPrefixes(), m) {
@@ -427,9 +498,9 @@ func (h *Handler) createPost(w http.ResponseWriter, r *http.Request) {
 
 	var id string
 	if err := h.DB.QueryRow(ctx, `
-		INSERT INTO posts (author_id, community_id, body, media, tags, quote_of, is_quote, sensitive)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::uuid, $6::uuid IS NOT NULL, $7)
-		RETURNING id::text`, v.ID, communityID, req.Body, req.Media, tags, quoteOf, req.Sensitive).Scan(&id); err != nil {
+		INSERT INTO posts (author_id, community_id, body, media, tags, quote_of, is_quote, sensitive, video_url, video_poster, video_seconds)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::uuid, $6::uuid IS NOT NULL, $7, $8, $9, $10)
+		RETURNING id::text`, v.ID, communityID, req.Body, req.Media, tags, quoteOf, req.Sensitive, videoURL, videoPoster, videoSeconds).Scan(&id); err != nil {
 		slog.Error("create post", "err", err)
 		internalError(w)
 		return
