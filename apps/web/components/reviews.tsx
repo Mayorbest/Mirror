@@ -8,6 +8,16 @@ import { Alert, Avatar, Button, Card, inputClass, Spinner } from "./ui";
 import { VerifiedTick } from "./verified";
 
 
+type Source = Review["source"];
+/** How the reviewer got the product. "mirror" is only offered to someone with a delivered Mirror order. */
+const SOURCES: { value: Source; label: string; tag: string }[] = [
+  { value: "mirror", label: "I bought it on Mirror", tag: "" },
+  { value: "in_person", label: "I bought it from the seller in person", tag: "Bought in person" },
+  { value: "online", label: "I bought it from the seller online, not on Mirror", tag: "Bought elsewhere" },
+  { value: "gift", label: "I got it as a gift", tag: "Got it as a gift" },
+  { value: "other", label: "Other", tag: "" },
+];
+
 const STAR = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z";
 
 /** Read-only stars, e.g. 4.5 → four and a half gold stars. */
@@ -65,13 +75,23 @@ export function Reviews({ productId, onRating }: { productId: string; onRating?:
   const [editing, setEditing] = useState(false);
   const [rating, setRating] = useState(0);
   const [body, setBody] = useState("");
+  const [source, setSource] = useState<Source | "">("");
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [replying, setReplying] = useState<string | null>(null);
   const [reply, setReply] = useState("");
 
   useEffect(() => {
-    api.GET("/v1/products/{id}/reviews", { params: { path: { id: productId } } }).then(({ data }) => setData(data ?? null));
+    api.GET("/v1/products/{id}/reviews", { params: { path: { id: productId } } }).then(({ data }) => {
+      setData(data ?? null);
+      // A seller's "review link" ends in #write-review: open the form straight away.
+      if (data?.canReview && !data.mine && window.location.hash === "#write-review") {
+        setSource(data.boughtHere ? "mirror" : "");
+        setEditing(true);
+        document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth" });
+      }
+    });
   }, [productId, user]);
 
   const take = (d: ReviewList) => { setData(d); onRating?.(d.rating); };
@@ -79,14 +99,16 @@ export function Reviews({ productId, onRating }: { productId: string; onRating?:
   const startEdit = () => {
     setRating(data?.mine?.rating ?? 0);
     setBody(data?.mine?.body ?? "");
+    setSource(data?.mine?.source ?? (data?.boughtHere ? "mirror" : ""));
     setError(null);
     setEditing(true);
   };
   const save = async () => {
     if (!rating) return setError("Pick 1 to 5 stars.");
+    if (!source) return setError("Tell us how you got it.");
     setBusy(true);
     setError(null);
-    const { data: d, error } = await api.PUT("/v1/products/{id}/reviews/me", { params: { path: { id: productId } }, body: { rating, body } });
+    const { data: d, error } = await api.PUT("/v1/products/{id}/reviews/me", { params: { path: { id: productId } }, body: { rating, body, source } });
     setBusy(false);
     if (error || !d) return setError(errorMessage(error));
     take(d);
@@ -112,6 +134,14 @@ export function Reviews({ productId, onRating }: { productId: string; onRating?:
     if (error) return alert(errorMessage(error));
     const { data: d } = await api.GET("/v1/products/{id}/reviews", { params: { path: { id: productId } } });
     if (d) take(d);
+  };
+
+  const copyLink = async () => {
+    const link = `${window.location.origin}/product/${productId}#write-review`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Review my product on Mirror", text: "Thanks for buying from me! Please leave a quick review on Mirror:", url: link });
+      else { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    } catch { /* closed the share sheet */ }
   };
 
   if (!data) return <Card className="p-5"><Spinner /></Card>;
@@ -145,13 +175,20 @@ export function Reviews({ productId, onRating }: { productId: string; onRating?:
 
       {data.canReview && !editing && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-bg p-4">
-          <p className="text-sm text-ink">{data.mine ? "You reviewed this product." : "You bought this on Mirror. How was it?"}</p>
+          <p className="text-sm text-ink">{data.mine ? "You reviewed this product." : data.boughtHere ? "You bought this on Mirror. How was it?" : "Have you bought or used this? Tell others how it was."}</p>
           <Button size="sm" variant={data.mine ? "outline" : "gold"} onClick={startEdit}>{data.mine ? "Edit your review" : "Write a review"}</Button>
         </div>
       )}
       {editing && (
         <div className="flex flex-col gap-3 rounded-xl border border-stroke p-4">
           <StarPicker value={rating} onChange={setRating} />
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-semibold text-heading">How did you get it?</span>
+            <select value={source} onChange={(e) => setSource(e.target.value as Source)} className={inputClass}>
+              <option value="" disabled>Choose one</option>
+              {SOURCES.filter((o) => o.value !== "mirror" || data.boughtHere).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </label>
           <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} rows={3}
             placeholder="What did you like? How was the fit, fabric and delivery?" className={`${inputClass} py-2`} />
           {error && <Alert>{error}</Alert>}
@@ -165,8 +202,17 @@ export function Reviews({ productId, onRating }: { productId: string; onRating?:
           </div>
         </div>
       )}
-      {!data.canReview && !data.canReply && (
-        <p className="text-xs text-muted">Only people who bought and received this product through Mirror can review it, so every rating is from a real buyer.</p>
+      {!user && (
+        <p className="text-sm text-muted"><Link href={`/login?next=/product/${productId}%23write-review`} className="font-semibold text-heading underline">Sign in</Link> to write a review.</p>
+      )}
+      {data.canReply && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-bg p-4">
+          <p className="max-w-md text-sm text-ink">Sold this to someone in person or on WhatsApp? Send them this link so they can review it here.</p>
+          <Button size="sm" variant="outline" onClick={copyLink}>{copied ? "Link copied" : "Share review link"}</Button>
+        </div>
+      )}
+      {data.verified > 0 && data.verified < total && (
+        <p className="text-xs text-muted">{data.verified} of {total} reviews are from verified Mirror buyers.</p>
       )}
 
       {data.reviews.length === 0 ? (
@@ -181,7 +227,11 @@ export function Reviews({ productId, onRating }: { productId: string; onRating?:
                   <Link href={`/u/${r.author.username}`} className="inline-flex items-center gap-1 font-semibold text-heading hover:underline">
                     {r.author.displayName || r.author.username}<VerifiedTick kind={r.author.verified} size={13} />
                   </Link>
-                  {r.verifiedBuyer && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-bold text-success">VERIFIED BUYER</span>}
+                  {r.verifiedBuyer ? (
+                    <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-bold text-success">VERIFIED BUYER</span>
+                  ) : SOURCES.find((o) => o.value === r.source)?.tag ? (
+                    <span className="rounded-full bg-stroke px-2 py-0.5 text-[10px] font-bold text-muted uppercase">{SOURCES.find((o) => o.value === r.source)!.tag}</span>
+                  ) : null}
                   <span className="text-xs text-muted">{timeAgo(r.createdAt)}{r.updatedAt !== r.createdAt ? " · edited" : ""}</span>
                 </p>
                 <div className="mt-1"><Stars value={r.rating} /></div>
