@@ -85,7 +85,7 @@ func (h *Handler) userPosts(w http.ResponseWriter, r *http.Request) {
 	}
 	extra := "AND p.author_id = $5::uuid"
 	if r.URL.Query().Get("media") == "1" {
-		extra += " AND cardinality(p.media) > 0"
+		extra += " AND (cardinality(p.media) > 0 OR p.video_url IS NOT NULL)"
 	}
 	h.writePage(w, r, extra, id)
 }

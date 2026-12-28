@@ -69,8 +69,11 @@ func run() error {
 	mux.Handle("GET /health", health.Handler{DB: db, Version: version})
 	auth.New(db, mailer, cfg).Routes(mux)
 	mediaHandler.Routes(mux, auth.Require)
+	videos := media.NewVideo(cfg.R2AccountID, cfg.R2AccessKey, cfg.R2SecretKey, cfg.R2Bucket, cfg.R2PublicURL)
+	videos.UserID = func(ctx context.Context) string { return auth.ViewerFrom(ctx).ID }
+	videos.Routes(mux, auth.Require)
 	storeHandler := &store.Handler{DB: db, Cfg: cfg}
-	(&social.Handler{DB: db, Cfg: cfg, PickAds: adsHandler.Pick, FindStores: storeHandler.Search}).Routes(mux)
+	(&social.Handler{DB: db, Cfg: cfg, PickAds: adsHandler.Pick, FindStores: storeHandler.Search, Videos: videos}).Routes(mux)
 	(&moderation.Handler{DB: db}).Routes(mux)
 	storeHandler.Routes(mux)
 	ord := &orders.Handler{DB: db, Cfg: cfg, Mail: mailer, FLW: payments.New(cfg.FLWBaseURL, cfg.FLWSecretKey)}

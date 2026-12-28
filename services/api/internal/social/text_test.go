@@ -17,8 +17,8 @@ func TestCollectTags(t *testing.T) {
 }
 
 func TestMentionedUsernames(t *testing.T) {
-	got := mentionedUsernames("Thanks @Ada and @ada, cc @tobi_s. Email me@mail.com or @x (too short)")
-	want := []string{"ada", "tobi_s"}
+	got := mentionedUsernames("Thanks @Ada and @ada, cc @tobi_s. Shop @mayor-wears- now. Email me@mail.com or @x (too short)")
+	want := []string{"ada", "tobi_s", "mayor-wears"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("mentionedUsernames = %v, want %v", got, want)
 	}

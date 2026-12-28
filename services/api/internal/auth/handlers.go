@@ -37,6 +37,8 @@ func New(db *pgxpool.Pool, m mailer.Mailer, cfg config.Config) *Handler {
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/auth/signup", h.limiter.Limit(h.signUp))
 	mux.HandleFunc("POST /v1/auth/login", h.limiter.Limit(h.logIn))
+	mux.HandleFunc("POST /v1/auth/password/forgot", h.limiter.Limit(h.forgotPassword))
+	mux.HandleFunc("POST /v1/auth/password/reset", h.limiter.Limit(h.resetPassword))
 	mux.HandleFunc("POST /v1/auth/refresh", h.refresh)
 	mux.HandleFunc("POST /v1/auth/logout", h.logOut)
 	mux.HandleFunc("GET /v1/auth/guardian-consent/{token}", h.getConsent)

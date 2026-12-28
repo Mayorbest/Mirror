@@ -41,7 +41,7 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 
 // SchemaVersion is the database step this code needs (the highest number in
 // migrations/ and infra/neon-update-NNN.sql). Bump it with every new migration.
-const SchemaVersion = 11
+const SchemaVersion = 13
 
 // CheckVersion logs a clear warning when the database is behind the code, which
 // otherwise shows up as "Something went wrong" on whichever screen needs the new parts.

@@ -34,6 +34,18 @@ type Config struct {
 	// only mode available now) or "escrow" (Flutterwave holds it; needs Flutterwave to enable it).
 	PaymentHoldMode string
 	CronSecret      string // Vercel Cron sends this to /v1/cron/orders
+
+	// Cloudflare R2 for videos. All five set = video posts on; any missing = off.
+	R2AccountID string
+	R2AccessKey string
+	R2SecretKey string
+	R2Bucket    string
+	R2PublicURL string // e.g. https://pub-xxxx.r2.dev or https://media.yourdomain
+}
+
+// VideosOn reports whether video uploads are set up.
+func (c Config) VideosOn() bool {
+	return c.R2AccountID != "" && c.R2AccessKey != "" && c.R2SecretKey != "" && c.R2Bucket != "" && c.R2PublicURL != ""
 }
 
 const devSecret = "dev-only-secret-change-me"
@@ -58,6 +70,11 @@ func Load() (Config, error) {
 		FLWWebhookHash:     strings.TrimSpace(os.Getenv("FLW_WEBHOOK_HASH")),
 		FLWBaseURL:         strings.TrimSpace(os.Getenv("FLW_BASE_URL")),
 		PaymentHoldMode:    getenv("PAYMENT_HOLD_MODE", "ledger"),
+		R2AccountID:        strings.TrimSpace(os.Getenv("R2_ACCOUNT_ID")),
+		R2AccessKey:        strings.TrimSpace(os.Getenv("R2_ACCESS_KEY_ID")),
+		R2SecretKey:        strings.TrimSpace(os.Getenv("R2_SECRET_ACCESS_KEY")),
+		R2Bucket:           strings.TrimSpace(os.Getenv("R2_BUCKET")),
+		R2PublicURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("R2_PUBLIC_URL")), "/"),
 		CronSecret:         strings.TrimSpace(os.Getenv("CRON_SECRET")),
 	}
 

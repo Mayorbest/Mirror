@@ -65,6 +65,7 @@ type Product struct {
 	Images       []string  `json:"images"`
 	Visible      bool      `json:"visible"`
 	SaveCount    int       `json:"saveCount"`
+	Rating       Rating    `json:"rating"`
 	CommentCount int       `json:"commentCount"`
 	Store        StoreRef  `json:"store"`
 	IsMine       bool      `json:"isMine"`
@@ -85,6 +86,7 @@ SELECT p.id::text, p.title, p.description, p.price_kobo, p.category, p.size_type
                  FROM product_options o WHERE o.product_id = p.id), '[]'),
        p.made_to_order, p.stock,
        p.delivery_days, p.images, p.visible, p.save_count, p.comment_count, p.created_at, p.updated_at,
+       p.rating_sum, p.rating_count,
        s.slug::text, s.name, s.logo_url, s.location, pr.username::text,
        COALESCE(s.owner_id = $1::uuid, false), ps.user_id IS NOT NULL, COALESCE(ps.notify, false)
 FROM products p
@@ -104,6 +106,7 @@ func scanProduct(row interface{ Scan(...any) error }, admin bool) (Product, erro
 	err := row.Scan(&p.ID, &p.Title, &p.Description, &p.PriceKobo, &p.Category, &p.SizeType, &p.Measurements,
 		&p.MinPriceKobo, &p.MaxPriceKobo, &opts, &p.MadeToOrder, &p.Stock,
 		&p.DeliveryDays, &p.Images, &p.Visible, &p.SaveCount, &p.CommentCount, &p.CreatedAt, &p.UpdatedAt,
+		&p.Rating.sum, &p.Rating.Count,
 		&p.Store.Slug, &p.Store.Name, &p.Store.LogoURL, &p.Store.Location, &p.Store.Owner,
 		&p.IsMine, &p.SavedByMe, &p.NotifyMe)
 	if err == nil {
@@ -116,6 +119,7 @@ func scanProduct(row interface{ Scan(...any) error }, admin bool) (Product, erro
 		p.Measurements = []string{}
 	}
 	p.CanModerate = admin && !p.IsMine
+	p.Rating.fill()
 	return p, err
 }
 

@@ -47,6 +47,11 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/products/{id}/comments", h.listComments)
 	mux.HandleFunc("POST /v1/products/{id}/comments", req(h.createComment))
 	mux.HandleFunc("DELETE /v1/product-comments/{id}", req(h.deleteComment))
+	mux.HandleFunc("GET /v1/products/{id}/reviews", h.listReviews)
+	mux.HandleFunc("PUT /v1/products/{id}/reviews/me", req(h.saveReview))
+	mux.HandleFunc("DELETE /v1/products/{id}/reviews/me", req(h.deleteMyReview))
+	mux.HandleFunc("PUT /v1/product-reviews/{id}/reply", req(h.replyToReview))
+	mux.HandleFunc("DELETE /v1/product-reviews/{id}", auth.RequireAdmin(h.adminDeleteReview))
 
 	mux.HandleFunc("GET /v1/admin/stores", auth.RequireAdmin(h.adminStores))
 	mux.HandleFunc("POST /v1/admin/stores/{slug}/status", auth.RequireAdmin(h.adminSetStatus))
@@ -68,6 +73,7 @@ type Store struct {
 	Bio          *string   `json:"bio"`
 	LogoURL      *string   `json:"logoUrl"`
 	BannerURL    *string   `json:"bannerUrl"`
+	Rating       Rating    `json:"rating"`
 	Location     *string   `json:"location"`
 	DeliveryNote *string   `json:"deliveryNote"`
 	ReturnsNote  *string   `json:"returnsNote"`
@@ -103,7 +109,8 @@ SELECT s.id::text, s.slug::text, s.name, s.bio, s.logo_url, s.banner_url, s.loca
        s.returns_note, s.status, s.product_count, s.created_at,
        pr.username::text, pr.display_name, pr.avatar_url, pr.verified, COALESCE(s.owner_id = $1::uuid, false),
        s.delivery_mode, s.fee_lagos_kobo, s.fee_other_kobo, s.pickup_available, s.pickup_note,
-       s.payout_bank_name, s.payout_account_name, s.payout_account_number, s.fee_bps, s.founding_until
+       s.payout_bank_name, s.payout_account_name, s.payout_account_number, s.fee_bps, s.founding_until,
+       s.rating_sum, s.rating_count
 FROM stores s
 JOIN users u     ON u.id = s.owner_id AND u.status = 'active'
 JOIN profiles pr ON pr.user_id = s.owner_id
@@ -121,7 +128,8 @@ func scanStore(row interface{ Scan(...any) error }) (Store, error) {
 		&s.ReturnsNote, &s.Status, &s.ProductCount, &s.CreatedAt,
 		&s.Owner.Username, &s.Owner.DisplayName, &s.Owner.AvatarURL, &s.Owner.Verified, &s.IsMine,
 		&s.DeliveryMode, &s.FeeLagosKobo, &s.FeeOtherKobo, &s.PickupAvailable, &s.PickupNote,
-		&bank, &acctName, &acct, &bps, &founding)
+		&bank, &acctName, &acct, &bps, &founding, &s.Rating.sum, &s.Rating.Count)
+	s.Rating.fill()
 	if s.IsMine {
 		if acct != nil && acctName != nil {
 			s.Payout = &PayoutAccount{BankName: bank, AccountName: *acctName, Last4: (*acct)[len(*acct)-4:]}

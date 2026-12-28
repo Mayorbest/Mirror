@@ -12,6 +12,7 @@ import (
 	"mirror/api/internal/auth"
 	"mirror/api/internal/config"
 	"mirror/api/internal/httpx"
+	"mirror/api/internal/media"
 )
 
 type Handler struct {
@@ -21,6 +22,8 @@ type Handler struct {
 	PickAds func(ctx context.Context, adult bool, n int) []any
 	// FindStores searches open stores for the search page (wired to the store package in main).
 	FindStores func(ctx context.Context, v *auth.Viewer, q string, n int) ([]any, error)
+	// Videos checks video links before a post is saved (Cloudflare R2; off when not set up).
+	Videos *media.Video
 }
 
 func (h *Handler) Routes(mux *http.ServeMux) {
