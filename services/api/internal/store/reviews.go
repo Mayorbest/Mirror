@@ -13,9 +13,11 @@ import (
 )
 
 // Product reviews: 1 to 5 stars and a few words, one per person per product (they can
-// change it later). Only people who received the product through a Mirror order
-// (delivered or completed) can review it, so every rating comes from a real buyer.
-// Store owners can reply once to each review. Admins can remove one that breaks the rules.
+// change it later). Anyone signed in can review, and says how they got it: on Mirror,
+// in person, online elsewhere, as a gift, or other. "On Mirror" is only allowed when there
+// really is a delivered Mirror order, and those reviews show "Verified buyer".
+// Sellers can't review their own products, but they can share a review link with
+// customers who bought in person, and reply once to each review.
 
 // Rating is the average shown on products and stores.
 type Rating struct {
@@ -36,6 +38,7 @@ type Review struct {
 	Rating        int        `json:"rating"`
 	Body          string     `json:"body"`
 	VerifiedBuyer bool       `json:"verifiedBuyer"`
+	Source        string     `json:"source"` // mirror | in_person | online | gift | other
 	SellerReply   *string    `json:"sellerReply"`
 	RepliedAt     *time.Time `json:"repliedAt"`
 	IsMine        bool       `json:"isMine"`
@@ -48,7 +51,9 @@ type ReviewList struct {
 	Breakdown   [5]int   `json:"breakdown"` // how many 1★ … 5★
 	Reviews     []Review `json:"reviews"`
 	Mine        *Review  `json:"mine"`
-	CanReview   bool     `json:"canReview"`   // received this product through a Mirror order
+	CanReview   bool     `json:"canReview"`   // signed in and not the seller
+	BoughtHere  bool     `json:"boughtHere"`  // has a delivered Mirror order for this product
+	Verified    int      `json:"verified"`    // how many reviews are from verified Mirror buyers
 	CanReply    bool     `json:"canReply"`    // the seller
 	CanModerate bool     `json:"canModerate"` // an admin
 }
@@ -58,7 +63,7 @@ SELECT r.id::text, pr.username::text, pr.display_name, pr.avatar_url, pr.verifie
        r.rating, r.body,
        EXISTS (SELECT 1 FROM orders o WHERE o.buyer_id = r.author_id AND o.product_id = r.product_id
                AND o.status IN ('delivered', 'completed')),
-       r.seller_reply, r.replied_at, r.author_id = $2::uuid, r.created_at, r.updated_at
+       r.seller_reply, r.replied_at, r.author_id = $2::uuid, r.created_at, r.updated_at, r.source
 FROM product_reviews r
 JOIN users u     ON u.id = r.author_id AND u.status = 'active'
 JOIN profiles pr ON pr.user_id = r.author_id`
@@ -67,7 +72,7 @@ func scanReview(row interface{ Scan(...any) error }) (Review, error) {
 	var r Review
 	var mine *bool
 	err := row.Scan(&r.ID, &r.Author.Username, &r.Author.DisplayName, &r.Author.AvatarURL, &r.Author.Verified,
-		&r.Rating, &r.Body, &r.VerifiedBuyer, &r.SellerReply, &r.RepliedAt, &mine, &r.CreatedAt, &r.UpdatedAt)
+		&r.Rating, &r.Body, &r.VerifiedBuyer, &r.SellerReply, &r.RepliedAt, &mine, &r.CreatedAt, &r.UpdatedAt, &r.Source)
 	r.IsMine = mine != nil && *mine
 	return r, err
 }
@@ -91,8 +96,8 @@ func (h *Handler) listReviews(w http.ResponseWriter, r *http.Request) {
 	}
 	out := ReviewList{Rating: p.Rating, Reviews: []Review{}, CanReply: p.IsMine, CanModerate: isAdmin(v)}
 	if v != nil && !p.IsMine {
-		out.CanReview, err = h.boughtIt(ctx, v.ID, id)
-		if err != nil {
+		out.CanReview = true
+		if out.BoughtHere, err = h.boughtIt(ctx, v.ID, id); err != nil {
 			internalError(w)
 			return
 		}
@@ -127,6 +132,9 @@ func (h *Handler) listReviews(w http.ResponseWriter, r *http.Request) {
 			internalError(w)
 			return
 		}
+		if rv.VerifiedBuyer {
+			out.Verified++
+		}
 		if rv.IsMine {
 			mine := rv
 			out.Mine = &mine
@@ -145,6 +153,7 @@ func (h *Handler) saveReview(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Rating int    `json:"rating"`
 		Body   string `json:"body"`
+		Source string `json:"source"`
 	}
 	if !httpx.DecodeJSON(w, r, &in) {
 		return
@@ -156,6 +165,10 @@ func (h *Handler) saveReview(w http.ResponseWriter, r *http.Request) {
 	}
 	if len([]rune(in.Body)) > 1000 {
 		httpx.Error(w, http.StatusBadRequest, "invalid_review", "Reviews are up to 1,000 characters.")
+		return
+	}
+	if _, ok := reviewSources[in.Source]; !ok {
+		httpx.Error(w, http.StatusBadRequest, "invalid_source", "Tell us how you got the product.")
 		return
 	}
 	ctx := r.Context()
@@ -178,8 +191,8 @@ func (h *Handler) saveReview(w http.ResponseWriter, r *http.Request) {
 		internalError(w)
 		return
 	}
-	if !bought {
-		httpx.Error(w, http.StatusForbidden, "not_a_buyer", "Only people who received this product through Mirror can review it.")
+	if in.Source == "mirror" && !bought {
+		httpx.Error(w, http.StatusBadRequest, "not_a_mirror_order", "We can't find a delivered Mirror order for this product on your account. Pick how you got it instead.")
 		return
 	}
 	tx, err := h.DB.Begin(ctx)
@@ -190,9 +203,9 @@ func (h *Handler) saveReview(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 	var isNew bool
 	err = tx.QueryRow(ctx, `
-		INSERT INTO product_reviews (product_id, author_id, rating, body) VALUES ($1::uuid, $2::uuid, $3, $4)
-		ON CONFLICT (product_id, author_id) DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, updated_at = now()
-		RETURNING (xmax = 0)`, id, v.ID, in.Rating, in.Body).Scan(&isNew)
+		INSERT INTO product_reviews (product_id, author_id, rating, body, source) VALUES ($1::uuid, $2::uuid, $3, $4, $5)
+		ON CONFLICT (product_id, author_id) DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body, source = EXCLUDED.source, updated_at = now()
+		RETURNING (xmax = 0)`, id, v.ID, in.Rating, in.Body, in.Source).Scan(&isNew)
 	if err == nil {
 		err = recountRatings(ctx, tx, id)
 	}
@@ -206,7 +219,7 @@ func (h *Handler) saveReview(w http.ResponseWriter, r *http.Request) {
 	if isNew {
 		var sellerID string
 		if h.DB.QueryRow(ctx, `SELECT s.owner_id::text FROM products p JOIN stores s ON s.id = p.store_id WHERE p.id = $1::uuid`, id).Scan(&sellerID) == nil {
-			sendProduct(r, h, sellerID, v.ID, id, "product", fmt.Sprintf("left a %d★ review on “%s”", in.Rating, shortTitle(p.Title)))
+			sendProduct(r, h, sellerID, v.ID, id, "product", fmt.Sprintf("left a %d★ review on “%s” (%s)", in.Rating, shortTitle(p.Title), reviewSources[in.Source]))
 		}
 	}
 	h.listReviews(w, r)
@@ -297,6 +310,12 @@ func (h *Handler) replyToReview(w http.ResponseWriter, r *http.Request) {
 	}
 	r.SetPathValue("id", productID)
 	h.listReviews(w, r)
+}
+
+// reviewSources: how the reviewer got the product, as said in the seller's notification.
+var reviewSources = map[string]string{
+	"mirror": "bought on Mirror", "in_person": "bought in person", "online": "bought online elsewhere",
+	"gift": "got it as a gift", "other": "other",
 }
 
 // boughtIt is true when this person received the product through a Mirror order.

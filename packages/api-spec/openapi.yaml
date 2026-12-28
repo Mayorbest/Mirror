@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -823,7 +823,7 @@ paths:
       tags: [store]
       operationId: saveReview
       summary: Write or change your review (not on your own products).
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rating, source], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, maxLength: 1000 }, source: { $ref: "#/components/schemas/ReviewSource" } } } } } }
       responses:
         "200": { description: Reviews, content: { application/json: { schema: { $ref: "#/components/schemas/ReviewList" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1679,28 +1679,36 @@ components:
 
     Review:
       type: object
-      required: [id, author, rating, body, verifiedBuyer, isMine, createdAt, updatedAt]
+      required: [id, author, rating, body, verifiedBuyer, source, isMine, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         author: { $ref: "#/components/schemas/StoreOwner" }
         rating: { type: integer, minimum: 1, maximum: 5 }
         body: { type: string }
         verifiedBuyer: { type: boolean, description: Received this product through a Mirror order. }
+        source: { $ref: "#/components/schemas/ReviewSource" }
         sellerReply: { type: string, nullable: true }
         repliedAt: { type: string, format: date-time, nullable: true }
         isMine: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
+    ReviewSource:
+      type: string
+      enum: [mirror, in_person, online, gift, other]
+      description: How the reviewer got the product. "mirror" is only accepted with a delivered Mirror order.
+
     ReviewList:
       type: object
-      required: [rating, breakdown, reviews, canReview, canReply, canModerate]
+      required: [rating, breakdown, reviews, canReview, boughtHere, verified, canReply, canModerate]
       properties:
         rating: { $ref: "#/components/schemas/Rating" }
         breakdown: { type: array, items: { type: integer }, minItems: 5, maxItems: 5, description: "Counts of 1★ to 5★." }
         reviews: { type: array, items: { $ref: "#/components/schemas/Review" } }
         mine: { allOf: [{ $ref: "#/components/schemas/Review" }], nullable: true }
-        canReview: { type: boolean, description: True only for someone who received this product through a Mirror order. }
+        canReview: { type: boolean, description: Signed in and not the seller. }
+        boughtHere: { type: boolean, description: Has a delivered Mirror order for this product, so can pick "mirror" as the source. }
+        verified: { type: integer, description: How many reviews are from verified Mirror buyers. }
         canReply: { type: boolean }
         canModerate: { type: boolean }
 
