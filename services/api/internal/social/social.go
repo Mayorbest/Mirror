@@ -54,6 +54,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/me/bookmarks", req(h.myBookmarks))
 	mux.HandleFunc("POST /v1/posts/views", req(h.recordViews))
 	mux.HandleFunc("GET /v1/search", h.search)
+	mux.HandleFunc("GET /v1/sitemap", h.sitemap)
 	mux.HandleFunc("GET /v1/me/content", req(h.getContentSettings))
 	mux.HandleFunc("PUT /v1/me/content", req(h.putContentSettings))
 	mux.HandleFunc("GET /v1/tags", h.popularTags)

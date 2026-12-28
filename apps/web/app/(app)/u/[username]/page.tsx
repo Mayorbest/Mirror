@@ -13,6 +13,7 @@ import { Avatar, Button, EmptyState, Spinner } from "@/components/ui";
 import { api, compact, coverGradient, type Community, type Post, type Profile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { VerifiedTick } from "@/components/verified";
+import { BackButton } from "@/components/back-button";
 
 type Tab = "posts" | "store" | "media" | "communities" | "saved";
 
@@ -79,6 +80,7 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      {!p.isMe && <BackButton />}
       <section className="overflow-hidden rounded-card border border-stroke bg-card">
         <div className="h-32 bg-cover bg-center md:h-48" style={p.bannerUrl ? { backgroundImage: `url(${p.bannerUrl})` } : { background: coverGradient(p.username) }} />
         <div className="px-5 pb-5 md:px-6">

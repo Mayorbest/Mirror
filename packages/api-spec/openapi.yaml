@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mirror API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     The contract between the Mirror web app and the Go API.
     Change this file first, then run `make generate`.
@@ -397,6 +397,20 @@ paths:
       responses:
         "200": { description: Posts, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/sitemap:
+    get:
+      tags: [posts]
+      operationId: sitemap
+      summary: Public page paths for Google's sitemap (no revealing posts, private or 18+ communities, or teen accounts).
+      responses:
+        "200":
+          description: Paths
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object, required: [path, updated], properties: { path: { type: string }, updated: { type: string, format: date-time } } }
 
   /v1/search:
     get:
@@ -1186,6 +1200,7 @@ components:
             isBlocked: { type: boolean }
             isMe: { type: boolean }
             storeSlug: { type: string, nullable: true, description: Their store, when it's open. }
+            indexable: { type: boolean, description: May appear on Google (adult, active account). }
             createdAt: { type: string, format: date-time }
 
     CommunityInput:
@@ -1310,6 +1325,7 @@ components:
         commentsLocked: { type: boolean }
         sensitive: { type: boolean, description: Tagged as revealing content. }
         viewCount: { type: integer, nullable: true, description: How many people have seen it. Only sent to the author. }
+        indexable: { type: boolean, description: May appear on Google (adult author, public, not revealing). }
         canQuote: { type: boolean }
         canModerate: { type: boolean, description: You're a moderator of its community or a site admin. }
         isMine: { type: boolean }
@@ -1699,7 +1715,7 @@ components:
       required: [id, kind, message, read, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [follow, like, comment, reply, mention, quote, join_request, join_approved, community, strike, system, product_question, product_reply, product, order, sale] }
+        kind: { type: string, enum: [follow, like, comment, reply, mention, quote, join_request, join_approved, community, strike, system, product_question, product_reply, product, order, sale, welcome] }
         actor: { allOf: [{ $ref: "#/components/schemas/ProfileSummary" }], nullable: true }
         postId: { type: string, format: uuid, nullable: true }
         productId: { type: string, format: uuid, nullable: true }

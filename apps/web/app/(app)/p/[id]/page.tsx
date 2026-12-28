@@ -10,6 +10,7 @@ import { Alert, Avatar, Button, Card, EmptyState, Spinner } from "@/components/u
 import { api, errorMessage, timeAgo, type Comment, type Post } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { VerifiedTick } from "@/components/verified";
+import { BackButton } from "@/components/back-button";
 
 const MAX_DEPTH = 3;
 
@@ -92,7 +93,7 @@ export default function PostPage() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
-      <button onClick={() => router.back()} className="self-start text-sm text-gold-text hover:underline">← Back</button>
+      <BackButton />
       <PostCard key={post.id} post={post} linkToPost={false} onDeleted={() => router.push("/home")} />
       <Card className="flex flex-col gap-5 p-5">
         {post.commentsLocked && (

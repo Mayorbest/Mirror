@@ -39,6 +39,7 @@ type Post struct {
 	CommentsLocked   bool           `json:"commentsLocked"`
 	Sensitive        bool           `json:"sensitive"` // "revealing content": hidden from younger viewers, never blurred
 	ViewCount        *int           `json:"viewCount"` // only filled in for the author
+	Indexable        bool           `json:"indexable"` // may appear on Google: adult author, public, not revealing
 	CanQuote         bool           `json:"canQuote"`
 	CanModerate      bool           `json:"canModerate"` // community moderator/owner or site admin
 	IsMine           bool           `json:"isMine"`
@@ -71,7 +72,9 @@ SELECT p.id::text, p.body, p.media, p.tags, p.quote_of::text, p.is_quote, p.comm
        EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = $1::uuid),
        EXISTS (SELECT 1 FROM bookmarks bm WHERE bm.post_id = p.id AND bm.user_id = $1::uuid),
        (SELECT m.role FROM memberships m WHERE m.community_id = c.id AND m.user_id = $1::uuid AND m.status = 'active'),
-       p.author_id = $1::uuid, p.sensitive, p.view_count
+       COALESCE(p.author_id = $1::uuid, false), p.sensitive, p.view_count,
+       COALESCE(u.date_of_birth <= current_date - interval '18 years' AND NOT p.sensitive
+        AND (c.id IS NULL OR (c.visibility = 'public' AND c.min_age = 13)), false)
 FROM posts p
 JOIN users u     ON u.id = p.author_id AND u.status = 'active'
 JOIN profiles pr ON pr.user_id = p.author_id
@@ -132,7 +135,7 @@ func (h *Handler) runPosts(ctx context.Context, v *auth.Viewer, sql string, args
 			&p.LikeCount, &p.CommentCount, &p.QuoteCount, &p.CreatedAt,
 			&p.Author.Username, &p.Author.DisplayName, &p.Author.AvatarURL, &p.Author.Verified,
 			&slug, &name, &visibility, &allowQuotes,
-			&p.LikedByMe, &p.BookmarkedByMe, &myRole, &p.IsMine, &p.Sensitive, &views); err != nil {
+			&p.LikedByMe, &p.BookmarkedByMe, &myRole, &p.IsMine, &p.Sensitive, &views, &p.Indexable); err != nil {
 			return nil, nil, err
 		}
 		if slug != nil && name != nil && visibility != nil {

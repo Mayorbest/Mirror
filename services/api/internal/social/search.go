@@ -94,7 +94,7 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		rows, err := h.DB.Query(ctx, `
 			SELECT pr.username::text, pr.display_name, pr.avatar_url, pr.verified, pr.bio,
 			       EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $2::uuid AND f.followee_id = u.id),
-			       u.id = $2::uuid
+			       COALESCE(u.id = $2::uuid, false)
 			FROM profiles pr JOIN users u ON u.id = pr.user_id AND u.status = 'active'
 			WHERE (pr.username::text ILIKE '%' || $1 || '%' OR pr.display_name ILIKE '%' || $1 || '%')
 			  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $2::uuid AND b.blocked_id = u.id)

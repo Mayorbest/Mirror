@@ -38,7 +38,35 @@ const kindStyle: Record<string, { icon: string; bg: string }> = {
   community: { icon: icons.communities, bg: "bg-navy" },
   strike: { icon: icons.shield, bg: "bg-error" },
   system: { icon: icons.sparkle, bg: "bg-navy" },
+  welcome: { icon: icons.sparkle, bg: "bg-gold" },
 };
+
+/** The welcome every new member gets: a card of its own, with two first steps. */
+function WelcomeCard({ n }: { n: Notification }) {
+  const bang = n.message.indexOf("!");
+  const sign = n.message.lastIndexOf("With love");
+  const greeting = bang > 0 ? n.message.slice(0, bang + 1) : "Welcome to Mirror!";
+  const body = n.message.slice(bang + 1, sign > 0 ? sign : undefined).trim();
+  const signOff = sign > 0 ? n.message.slice(sign) : "";
+  return (
+    <div className={`relative overflow-hidden border-b border-stroke bg-[linear-gradient(135deg,#0d2745_0%,#1a3a5e_100%)] px-5 py-5 text-white last:border-b-0`}>
+      <span aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-[radial-gradient(circle,rgb(193_139_44/0.35),transparent_65%)]" />
+      <div className="relative flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-white/10"><LogoMark size={16} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="font-logo text-xl leading-tight text-gold italic">{greeting}</p>
+          <p className="mt-2 text-sm leading-6 text-white/85">{body}</p>
+          {signOff && <p className="mt-2 text-xs font-semibold tracking-wide text-white/60">{signOff}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/profile/edit" className="inline-flex min-h-10 items-center rounded-full bg-gold px-4 text-xs font-bold tracking-wide text-on-gold uppercase">Add a profile photo</Link>
+            <Link href="/communities" className="inline-flex min-h-10 items-center rounded-full border border-white/25 px-4 text-xs font-bold tracking-wide uppercase hover:bg-white/10">Find communities</Link>
+          </div>
+          <span className="mt-3 block text-xs text-white/50">{timeAgo(n.createdAt)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function linkFor(n: Notification): string | null {
   if (n.kind === "join_request" && n.community) return `/c/${n.community.slug}/manage?tab=requests`;
@@ -120,6 +148,7 @@ export default function ActivityPage() {
             <h2 className="px-1 text-[11px] font-bold tracking-[0.16em] text-muted uppercase">{g.title}</h2>
             <div className="overflow-hidden rounded-card border border-stroke bg-card">
               {g.list.map((n) => {
+                if (n.kind === "welcome") return <WelcomeCard key={n.id} n={n} />;
                 const style = kindStyle[n.kind] ?? kindStyle.system;
                 const who = n.actor ? n.actor.displayName || n.actor.username : null;
                 const inner = (

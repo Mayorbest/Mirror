@@ -208,6 +208,8 @@ func (h *Handler) createAccount(w http.ResponseWriter, r *http.Request, a newAcc
 		return
 	}
 
+	welcome(ctx, h.DB, userID, a.DisplayName, a.Username)
+
 	if teen {
 		h.sendConsentEmail(ctx, a.GuardianEmail, a.Username, consentToken)
 	} else if err := h.startSession(w, r, userID); err != nil {

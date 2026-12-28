@@ -43,6 +43,8 @@ const faqs = [
   { q: "How do payments and delivery work?", a: "You pay through Mirror and we hold the money safely. You get a 6-digit delivery code and give it to the rider only once the parcel is in your hands. Then you have 48 hours to check it and raise a problem. If all is well, the seller is paid." },
   { q: "Why are there no direct messages?", a: "To keep Mirror safe, especially for younger members. Questions about a look or a product go in the public comments, which helps the next person too. Buyers and sellers can talk privately only inside an order." },
   { q: "Can teenagers join?", a: "Yes, from age 13. Under-18s need a parent or guardian to approve their account by email, and adults-only communities are hidden from them." },
+  { q: "Can models and creatives get discovered on Mirror?", a: "Yes. Post your looks, shoots and portfolio, tag them with topics like #models or #castingcall, and turn on \"Open for commissions\" on your profile. Designers, stylists and stores looking for new faces can find you through search and topics." },
+  { q: "Where can I find good fashion stores in Nigeria?", a: "In Mirror's Shop. Independent designers, tailors and fashion brands from across Nigeria sell there, with safe payment and a delivery code that protects you. Look for the green tick for stores Mirror has checked." },
   { q: "What are communities?", a: "Spaces for every style and culture: Native Fashion, Streetwear, Tailoring Club, Beauty & Hair and more. Some are open to all; some are private and need approval to join. Anyone can start one." },
 ];
 
@@ -136,7 +138,7 @@ export default function LandingPage() {
               Where <em className="text-gold">designers</em><br />and <em className="text-gold">dressers</em> meet.
             </h1>
             <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-white/75 sm:text-lg">
-              A social home for fashion, culture and lifestyle. Share your looks, join communities for every style, and discover the makers behind them.
+              The home of fashion, culture and style. Share your looks, get discovered as a model or creative, join communities for every style, and shop the best fashion stores across Nigeria.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/signup" className="shine inline-flex min-h-12 items-center gap-2 rounded-full bg-gold px-7 text-[13px] font-bold tracking-[0.08em] text-on-gold uppercase transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgb(193_139_44/0.35)]">

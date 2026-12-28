@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, compact, errorMessage, timeAgo, type Post } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useCountView } from "@/lib/views";
@@ -38,6 +38,31 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
   const router = useRouter();
   const [post, setPost] = useState(initial);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuUp, setMenuUp] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [repostOpen, setRepostOpen] = useState(false);
+  const repostRef = useRef<HTMLDivElement>(null);
+  const [undo, setUndo] = useState<string | null>(null);
+
+  // Open the ⋯ menu upwards when there isn't room below it on screen.
+  const toggleMenu = () => {
+    const r = menuRef.current?.getBoundingClientRect();
+    setMenuUp(!!r && window.innerHeight - r.bottom < 300);
+    setMenuOpen((o) => !o);
+  };
+  // Tapping anywhere else closes the menus.
+  useEffect(() => {
+    if (!menuOpen && !repostOpen) return;
+    const close = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (menuOpen && !menuRef.current?.contains(t)) setMenuOpen(false);
+      if (repostOpen && !repostRef.current?.contains(t)) setRepostOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenuOpen(false); setRepostOpen(false); } };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc); };
+  }, [menuOpen, repostOpen]);
   const [reporting, setReporting] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -52,6 +77,27 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
   const needUser = () => {
     if (!user) router.push("/login");
     return !user;
+  };
+
+  // Repost straight away: a post that quotes this one with no words of its own.
+  // Reposting a repost shares the original, like everywhere else.
+  const repost = async () => {
+    setRepostOpen(false);
+    const target = post.isQuote && !post.body && post.media.length === 0 && post.quote ? post.quote.id : post.id;
+    const { data, error } = await api.POST("/v1/posts", { body: { body: "", media: [], tags: [], quoteOf: target } });
+    if (error || !data) return alert(errorMessage(error));
+    setPost((x) => ({ ...x, quoteCount: x.quoteCount + 1 }));
+    setUndo(data.id);
+    setToast("Reposted");
+    setTimeout(() => { setToast(null); setUndo(null); }, 5000);
+  };
+  const undoRepost = async () => {
+    if (!undo) return;
+    const id = undo;
+    setUndo(null);
+    setToast(null);
+    const { error } = await api.DELETE("/v1/posts/{id}", { params: { path: { id } } });
+    if (!error) setPost((x) => ({ ...x, quoteCount: Math.max(0, x.quoteCount - 1) }));
   };
 
   const toggleLike = async () => {
@@ -119,7 +165,7 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
 
   return (
     <div ref={cardRef}>
-    <Card className="relative overflow-hidden">
+    <Card className="relative">
       {plainRepost && (
         <p className="flex items-center gap-2 px-4 pt-3 text-xs font-semibold text-muted">
           <Icon d={icons.quote} size={14} /> {post.isMine ? "You" : name} reposted
@@ -142,12 +188,12 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
             {timeAgo(post.createdAt)}
           </p>
         </div>
-        <div className="relative">
-          <button aria-label="Post options" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-bg">
+        <div className="relative" ref={menuRef}>
+          <button aria-label="Post options" title="More options" aria-expanded={menuOpen} onClick={toggleMenu} className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-bg">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
           </button>
           {menuOpen && (
-            <div role="menu" className="absolute right-0 z-10 mt-1 w-56 rounded-[10px] border border-stroke bg-field p-1 shadow-lg">
+            <div role="menu" className={`absolute right-0 z-30 w-56 rounded-[10px] border border-stroke bg-field p-1 shadow-lg ${menuUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
               <button role="menuitem" onClick={() => { setMenuOpen(false); share(); }} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">Share link</button>
               {canLock && (
                 <button role="menuitem" onClick={() => setLocked(!post.commentsLocked)} className="block min-h-10 w-full rounded-md px-3 text-left text-sm hover:bg-bg">
@@ -200,19 +246,32 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
         <p className="px-4 pt-3 text-xs text-muted">Revealing content · hidden from under-16s, and from 16–17s unless they turn it on</p>
       )}
       <div className="flex items-center gap-0.5 px-2 py-2 text-sm text-muted">
-        <button onClick={toggleLike} aria-pressed={post.likedByMe} className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg ${post.likedByMe ? "text-gold-text" : ""}`}>
+        <button onClick={toggleLike} aria-pressed={post.likedByMe} title={post.likedByMe ? "Unlike" : "Like"} className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg ${post.likedByMe ? "text-gold-text" : ""}`}>
           <Icon d={icons.heart} size={18} filled={post.likedByMe} />{compact(post.likeCount)}<span className="sr-only">likes</span>
         </button>
-        <Link href={`/p/${post.id}`} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg" title={post.commentsLocked ? "Comments are off" : "Comments"}>
+        <Link href={`/p/${post.id}`} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg" title={post.commentsLocked ? "Comments are off" : "Comment"}>
           <Icon d={post.commentsLocked ? icons.lock : icons.comment} size={18} />{compact(post.commentCount)}<span className="sr-only">comments</span>
         </Link>
         {post.canQuote || !user ? (
-          <button onClick={() => { if (needUser()) return; setQuoting(true); }} className="flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg" aria-label="Quote or repost">
-            <Icon d={icons.quote} size={18} />{post.quoteCount > 0 && compact(post.quoteCount)}
-          </button>
+          <div className="relative" ref={repostRef}>
+            <button onClick={() => { if (needUser()) return; setRepostOpen((o) => !o); }} aria-expanded={repostOpen} aria-haspopup="menu"
+              title="Repost or quote" className="flex min-h-10 items-center gap-1.5 rounded-full px-3 hover:bg-bg">
+              <Icon d={icons.quote} size={18} />{post.quoteCount > 0 && compact(post.quoteCount)}<span className="sr-only">Repost or quote</span>
+            </button>
+            {repostOpen && (
+              <div role="menu" className="absolute bottom-full left-0 z-30 mb-1 w-52 rounded-[10px] border border-stroke bg-field p-1 shadow-lg">
+                <button role="menuitem" onClick={repost} className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm hover:bg-bg">
+                  <Icon d={icons.quote} size={16} /><span><b className="block font-semibold">Repost</b><span className="text-xs text-muted">Share it now, as it is</span></span>
+                </button>
+                <button role="menuitem" onClick={() => { setRepostOpen(false); setQuoting(true); }} className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm hover:bg-bg">
+                  <Icon d={icons.comment} size={16} /><span><b className="block font-semibold">Quote</b><span className="text-xs text-muted">Add your own words</span></span>
+                </button>
+              </div>
+            )}
+          </div>
         ) : null}
         {post.isMine && post.viewCount != null && (
-          <span className="flex min-h-10 items-center gap-1.5 px-2.5" title="People who have seen this post (only you can see this)">
+          <span className="flex min-h-10 items-center gap-1.5 px-2.5" title="Views (only you can see this)">
             <Icon d={icons.eye} size={18} />{compact(post.viewCount)}<span className="sr-only text-xs sm:not-sr-only">{post.viewCount === 1 ? "view" : "views"}</span>
           </span>
         )}
@@ -224,18 +283,19 @@ export function PostCard({ post: initial, onDeleted, linkToPost = true }: { post
             </Link>
           )}
           <button onClick={toggleBookmark} aria-pressed={post.bookmarkedByMe} aria-label={post.bookmarkedByMe ? "Remove from saved" : "Save post"}
+            title={post.bookmarkedByMe ? "Remove from saved" : "Save"}
             className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-bg ${post.bookmarkedByMe ? "text-gold-text" : ""}`}>
             <Icon d={icons.bookmark} size={18} filled={post.bookmarkedByMe} />
-          </button>
-          <button onClick={share} aria-label="Share" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-bg">
-            <Icon d={icons.share} size={18} />
           </button>
         </div>
       </div>
 
       {toast && (
-        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center">
-          <span className="rounded-full bg-navy px-4 py-2 text-xs font-semibold text-white shadow-lg">{toast}</span>
+        <div role="status" className={`absolute inset-x-0 bottom-14 z-20 flex justify-center ${undo ? "" : "pointer-events-none"}`}>
+          <span className="flex items-center gap-3 rounded-full bg-navy px-4 py-2 text-xs font-semibold text-white shadow-lg">
+            {toast}
+            {undo && <button onClick={undoRepost} className="font-bold text-gold underline">Undo</button>}
+          </span>
         </div>
       )}
       {viewing !== null && <Lightbox images={post.media} start={viewing} onClose={() => setViewing(null)} />}

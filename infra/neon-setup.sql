@@ -728,8 +728,15 @@ ALTER TABLE stores ADD COLUMN verified_at timestamptz;
 
 -- Step 10 above.
 
+-- A welcome message for every new member, shown first in Activity.
+ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check;
+ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN (
+  'follow', 'like', 'comment', 'reply', 'mention', 'quote', 'join_request', 'join_approved', 'community', 'strike', 'system', 'product_question', 'product_reply', 'product', 'order', 'sale', 'welcome'));
+
+-- Step 11 above.
+
 CREATE TABLE schema_migrations (version bigint NOT NULL PRIMARY KEY, dirty boolean NOT NULL);
-INSERT INTO schema_migrations VALUES (10, false);
+INSERT INTO schema_migrations VALUES (11, false);
 
 -- Should list 7 communities:
 SELECT name FROM communities ORDER BY name;

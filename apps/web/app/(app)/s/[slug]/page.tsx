@@ -10,6 +10,7 @@ import { Alert, EmptyState, Spinner } from "@/components/ui";
 import { api, coverGradient, type Store } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { VerifiedTick } from "@/components/verified";
+import { BackButton } from "@/components/back-button";
 
 export default function StorePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -36,6 +37,7 @@ export default function StorePage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <BackButton fallback="/shop" />
       <section className="overflow-hidden rounded-card border border-stroke bg-card">
         <div className="h-32 bg-cover bg-center md:h-52" style={s.bannerUrl ? { backgroundImage: `url(${s.bannerUrl})` } : { background: coverGradient(s.slug) }} />
         <div className="flex flex-col gap-4 px-5 pb-5 md:px-6">

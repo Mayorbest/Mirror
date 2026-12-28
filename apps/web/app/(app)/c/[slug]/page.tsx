@@ -9,6 +9,7 @@ import { Icon, icons } from "@/components/icons";
 import { Card, EmptyState, Spinner } from "@/components/ui";
 import { api, compact, coverGradient, type Community } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { BackButton } from "@/components/back-button";
 
 const defaultRules = [
   "Ask in the comments. Mirror has no DMs.",
@@ -40,6 +41,7 @@ export default function CommunityPage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <BackButton fallback="/communities" />
       <Card className="overflow-hidden">
         <div className="h-32 bg-cover bg-center md:h-44" style={c.coverUrl ? { backgroundImage: `url(${c.coverUrl})` } : { background: coverGradient(c.slug) }} />
         <div className="-mt-10 flex flex-wrap items-end gap-4 px-5 pb-5 md:px-6">

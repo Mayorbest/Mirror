@@ -501,6 +501,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public page paths for Google's sitemap (no revealing posts, private or 18+ communities, or teen accounts). */
+        get: operations["sitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/search": {
         parameters: {
             query?: never;
@@ -1554,6 +1571,8 @@ export interface components {
             isMe: boolean;
             /** @description Their store */
             storeSlug?: string | null;
+            /** @description May appear on Google (adult */
+            indexable?: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1690,6 +1709,8 @@ export interface components {
             sensitive?: boolean;
             /** @description How many people have seen it. Only sent to the author. */
             viewCount?: number | null;
+            /** @description May appear on Google (adult author */
+            indexable?: boolean;
             canQuote: boolean;
             /** @description You're a moderator of its community or a site admin. */
             canModerate: boolean;
@@ -2089,7 +2110,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "follow" | "like" | "comment" | "reply" | "mention" | "quote" | "join_request" | "join_approved" | "community" | "strike" | "system" | "product_question" | "product_reply" | "product" | "order" | "sale";
+            kind: "follow" | "like" | "comment" | "reply" | "mention" | "quote" | "join_request" | "join_approved" | "community" | "strike" | "system" | "product_question" | "product_reply" | "product" | "order" | "sale" | "welcome";
             actor?: components["schemas"]["ProfileSummary"] | null;
             /** Format: uuid */
             postId?: string | null;
@@ -3238,6 +3259,30 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    sitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paths */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path: string;
+                        /** Format: date-time */
+                        updated: string;
+                    }[];
+                };
+            };
         };
     };
     search: {
