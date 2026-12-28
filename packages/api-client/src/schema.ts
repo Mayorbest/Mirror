@@ -88,6 +88,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a one-time link to reset the password (valid for an hour). Same answer whether or not the email has an account. */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a new password with the emailed link. Signs out every other device and signs this one in. */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -495,6 +529,24 @@ export interface paths {
         get: operations["listBookmarks"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/media/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether video uploads are switched on, and the limits. */
+        get: operations["videoStatus"];
+        put?: never;
+        /** A 15-minute link to PUT one video straight to storage (that exact size and type). */
+        post: operations["videoUploadLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -959,6 +1011,81 @@ export interface paths {
         put?: never;
         post: operations["createProductComment"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** The product's rating, star breakdown, your review and the newest 100 reviews. */
+        get: operations["listReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}/reviews/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Write or change your review (not on your own products). */
+        put: operations["saveReview"];
+        post?: never;
+        delete: operations["deleteMyReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/product-reviews/{id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** The seller's reply to a review (empty removes it). */
+        put: operations["replyToReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/product-reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["adminDeleteReview"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1686,6 +1813,13 @@ export interface components {
             quoteOf?: string;
             /** @description Revealing content (swimwear, lingerie, sheer). Not blurred: hidden from under-16s, and from 16-17s unless they opt in. */
             sensitive?: boolean;
+            /** @description One video instead of photos. Upload it first with POST /v1/media/video. */
+            video?: {
+                url: string;
+                /** @description A still from the video */
+                poster?: string;
+                seconds: number;
+            };
         };
         Post: {
             /** Format: uuid */
@@ -1711,6 +1845,8 @@ export interface components {
             viewCount?: number | null;
             /** @description May appear on Google (adult author */
             indexable?: boolean;
+            /** @description A post has photos or one video */
+            video?: components["schemas"]["PostVideo"] | null;
             canQuote: boolean;
             /** @description You're a moderator of its community or a site admin. */
             canModerate: boolean;
@@ -1791,6 +1927,7 @@ export interface components {
             bio?: string | null;
             logoUrl?: string | null;
             bannerUrl?: string | null;
+            rating?: components["schemas"]["Rating"];
             location?: string | null;
             deliveryNote?: string | null;
             returnsNote?: string | null;
@@ -1907,6 +2044,7 @@ export interface components {
             images: string[];
             visible: boolean;
             saveCount: number;
+            rating: components["schemas"]["Rating"];
             commentCount: number;
             store: components["schemas"]["StoreRef"];
             isMine: boolean;
@@ -1937,6 +2075,44 @@ export interface components {
         ProductPage: {
             items: components["schemas"]["Product"][];
             nextCursor?: string | null;
+        };
+        PostVideo: {
+            url: string;
+            poster?: string | null;
+            seconds: number;
+        };
+        Rating: {
+            /** @description 0 when there are no reviews; one decimal place. */
+            average: number;
+            count: number;
+        };
+        Review: {
+            /** Format: uuid */
+            id: string;
+            author: components["schemas"]["StoreOwner"];
+            rating: number;
+            body: string;
+            /** @description Received this product through a Mirror order. */
+            verifiedBuyer: boolean;
+            sellerReply?: string | null;
+            /** Format: date-time */
+            repliedAt?: string | null;
+            isMine: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ReviewList: {
+            rating: components["schemas"]["Rating"];
+            /** @description Counts of 1★ to 5★. */
+            breakdown: number[];
+            reviews: components["schemas"]["Review"][];
+            mine?: components["schemas"]["Review"] | null;
+            /** @description True only for someone who received this product through a Mirror order. */
+            canReview: boolean;
+            canReply: boolean;
+            canModerate: boolean;
         };
         ProductComment: {
             /** Format: uuid */
@@ -2448,6 +2624,67 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sent if the account exists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password changed and signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -3259,6 +3496,73 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    videoStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        maxBytes: number;
+                        maxSeconds: number;
+                    };
+                };
+            };
+        };
+    };
+    videoUploadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    contentType: "video/mp4" | "video/quicktime" | "video/webm";
+                    size: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Upload link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        uploadUrl: string;
+                        url: string;
+                        headers: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Video uploads aren't set up */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     sitemap: {
@@ -4126,6 +4430,135 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rating: number;
+                    body?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMyReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    replyToReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reply: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminDeleteReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     deleteProductComment: {
