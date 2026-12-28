@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
         disallow: [
           "/admin", "/settings", "/checkout", "/orders", "/store/", "/profile/edit", "/new", "/notifications",
-          "/home", "/search", "/d/", "/api/", "/v1/", "/login", "/signup", "/reset", "/verify", "/consent",
+          "/home", "/search", "/d/", "/api/", "/v1/", "/login", "/signup", "/forgot", "/reset", "/guardian/",
         ],
       },
     ],
