@@ -775,8 +775,14 @@ ALTER TABLE posts
 
 -- Step 13 above.
 
+-- How the reviewer got the product. "mirror" is only allowed (and checked) for a Mirror order.
+ALTER TABLE product_reviews ADD COLUMN source text NOT NULL DEFAULT 'other'
+  CHECK (source IN ('mirror', 'in_person', 'online', 'gift', 'other'));
+
+-- Step 14 above.
+
 CREATE TABLE schema_migrations (version bigint NOT NULL PRIMARY KEY, dirty boolean NOT NULL);
-INSERT INTO schema_migrations VALUES (13, false);
+INSERT INTO schema_migrations VALUES (14, false);
 
 -- Should list 7 communities:
 SELECT name FROM communities ORDER BY name;
