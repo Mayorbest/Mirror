@@ -2094,6 +2094,7 @@ export interface components {
             body: string;
             /** @description Received this product through a Mirror order. */
             verifiedBuyer: boolean;
+            source: components["schemas"]["ReviewSource"];
             sellerReply?: string | null;
             /** Format: date-time */
             repliedAt?: string | null;
@@ -2103,14 +2104,23 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /**
+         * @description How the reviewer got the product. "mirror" is only accepted with a delivered Mirror order.
+         * @enum {string}
+         */
+        ReviewSource: "mirror" | "in_person" | "online" | "gift" | "other";
         ReviewList: {
             rating: components["schemas"]["Rating"];
             /** @description Counts of 1★ to 5★. */
             breakdown: number[];
             reviews: components["schemas"]["Review"][];
             mine?: components["schemas"]["Review"] | null;
-            /** @description True only for someone who received this product through a Mirror order. */
+            /** @description Signed in and not the seller. */
             canReview: boolean;
+            /** @description Has a delivered Mirror order for this product */
+            boughtHere: boolean;
+            /** @description How many reviews are from verified Mirror buyers. */
+            verified: number;
             canReply: boolean;
             canModerate: boolean;
         };
@@ -4469,6 +4479,7 @@ export interface operations {
                 "application/json": {
                     rating: number;
                     body?: string;
+                    source: components["schemas"]["ReviewSource"];
                 };
             };
         };
