@@ -70,6 +70,7 @@ func run() error {
 	auth.New(db, mailer, cfg).Routes(mux)
 	mediaHandler.Routes(mux, auth.Require)
 	videos := media.NewVideo(cfg.R2AccountID, cfg.R2AccessKey, cfg.R2SecretKey, cfg.R2Bucket, cfg.R2PublicURL)
+	videos.PublicPlayback = cfg.R2Playback == "public"
 	videos.UserID = func(ctx context.Context) string { return auth.ViewerFrom(ctx).ID }
 	videos.Routes(mux, auth.Require)
 	storeHandler := &store.Handler{DB: db, Cfg: cfg}

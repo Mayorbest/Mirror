@@ -149,7 +149,7 @@ func (h *Handler) runPosts(ctx context.Context, v *auth.Viewer, sql string, args
 			p.ViewCount = &views
 		}
 		if vURL != nil {
-			p.Video = &PostVideo{URL: *vURL, Poster: vPoster}
+			p.Video = &PostVideo{URL: h.Videos.PlayURL(*vURL), Poster: vPoster}
 			if vSeconds != nil {
 				p.Video.Seconds = *vSeconds
 			}

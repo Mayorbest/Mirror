@@ -41,6 +41,7 @@ type Config struct {
 	R2SecretKey string
 	R2Bucket    string
 	R2PublicURL string // e.g. https://pub-xxxx.r2.dev or https://media.yourdomain
+	R2Playback  string // "public" to play from R2PublicURL; otherwise signed links (default)
 }
 
 // VideosOn reports whether video uploads are set up.
@@ -75,6 +76,7 @@ func Load() (Config, error) {
 		R2SecretKey:        strings.TrimSpace(os.Getenv("R2_SECRET_ACCESS_KEY")),
 		R2Bucket:           strings.TrimSpace(os.Getenv("R2_BUCKET")),
 		R2PublicURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("R2_PUBLIC_URL")), "/"),
+		R2Playback:         strings.ToLower(strings.TrimSpace(os.Getenv("R2_PLAYBACK"))),
 		CronSecret:         strings.TrimSpace(os.Getenv("CRON_SECRET")),
 	}
 
