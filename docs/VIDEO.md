@@ -51,3 +51,14 @@ check your site's exact address is in `AllowedOrigins` (no slash at the end).
 - Videos follow the same rules as photos: the revealing-content tag, reports and moderation.
 - Removing a post doesn't delete its video file from R2 yet (same as photos today). That clean-up is on the list.
 - 10 GB holds roughly 200–500 short clips. After that it's about $0.015 per GB a month.
+
+## How videos play (and why not from r2.dev)
+
+The shared `pub-….r2.dev` address doesn't load on some Nigerian networks (it times out), so by
+default Mirror plays each video from a signed link on R2's main address
+(`<account>.r2.cloudflarestorage.com`), the same address uploads go to. Links last 3 hours and
+the app gets a fresh one each time it loads posts, so nothing needs doing.
+
+Once you own a domain and connect `media.yourdomain` under Custom Domains, set
+`R2_PUBLIC_URL=https://media.yourdomain` and `R2_PLAYBACK=public`. Videos then come from
+Cloudflare's cache, which is faster for lots of viewers. Old posts keep working either way.
