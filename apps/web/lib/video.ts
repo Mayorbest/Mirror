@@ -27,7 +27,7 @@ export function readVideo(file: File): Promise<{ seconds: number; poster: Blob |
     v.playsInline = true;
     v.src = url;
     const done = (r: { seconds: number; poster: Blob | null }) => { URL.revokeObjectURL(url); resolve(r); };
-    v.onerror = () => { URL.revokeObjectURL(url); reject(new Error("We couldn't open that video. Try an MP4.")); };
+    v.onerror = () => { URL.revokeObjectURL(url); reject(new Error("This video is in a format browsers can't play (often HEVC or ProRes from editing and AI apps). Save or export it as MP4 (H.264) and try again.")); };
     v.onloadedmetadata = () => {
       const seconds = v.duration;
       if (!isFinite(seconds)) return done({ seconds: 0, poster: null });
