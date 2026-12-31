@@ -41,7 +41,7 @@ type Video struct {
 
 // PlayURL turns a stored video link into one a browser can play.
 func (v *Video) PlayURL(stored string) string {
-	if v == nil || !v.On() || v.PublicPlayback {
+	if v == nil || !v.On() {
 		return stored
 	}
 	key, ok := strings.CutPrefix(stored, v.PublicURL+"/")
@@ -51,6 +51,10 @@ func (v *Video) PlayURL(stored string) string {
 			return stored
 		}
 		key = stored[i+1:]
+	}
+	if v.PublicPlayback {
+		// Old posts may still hold the r2.dev address: serve them from today's public address.
+		return v.PublicURL + "/" + key
 	}
 	// Sign from the start of the hour so the link stays the same for an hour (browsers can
 	// cache it); it works for 3 hours, so it's always good for at least 2.
