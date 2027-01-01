@@ -39,7 +39,7 @@ const facts = [
 
 const faqs = [
   { q: "Is Mirror free to use?", a: "Yes. Joining, posting and shopping are free. When stores open, sellers pay 8% on each sale (5% for founding sellers in their first 6 months). Buyers paying from abroad pay a small 3% fee. No monthly or listing fees." },
-  { q: "Who can sell on Mirror?", a: "Independent designers, tailors, makers and small fashion brands. Stores are opening soon. Until then, post your work, build your following and join as a founding seller." },
+  { q: "Who can sell on Mirror?", a: "Independent designers, tailors, makers and small fashion brands. Stores are live: open yours from the menu, list your pieces and build your following. Founding sellers pay just 5% for their first 6 months." },
   { q: "How do payments and delivery work?", a: "You pay through Mirror and we hold the money safely. You get a 6-digit delivery code and give it to the rider only once the parcel is in your hands. Then you have 48 hours to check it and raise a problem. If all is well, the seller is paid." },
   { q: "Why are there no direct messages?", a: "To keep Mirror safe, especially for younger members. Questions about a look or a product go in the public comments, which helps the next person too. Buyers and sellers can talk privately only inside an order." },
   { q: "Can teenagers join?", a: "Yes, from age 13. Under-18s need a parent or guardian to approve their account by email, and adults-only communities are hidden from them." },
@@ -226,8 +226,8 @@ export default function LandingPage() {
                 cta: "Join Mirror",
               },
               {
-                dark: true, eyebrow: "For designers", title: "Open your studio.", desc: "Post your lookbooks, build a real audience, and soon sell straight from your profile.",
-                items: ["A profile that shows off your craft", "Storefronts opening soon", "Founding sellers pay 5% for 6 months", "Payment held safely until delivery"],
+                dark: true, eyebrow: "For designers", title: "Open your studio.", desc: "Post your lookbooks, build a real audience, and sell straight from your own storefront.",
+                items: ["A profile that shows off your craft", "Storefronts are live", "Founding sellers pay 5% for 6 months", "Payment held safely until delivery"],
                 cta: "Claim your profile",
               },
             ].map((card, i) => (
@@ -264,7 +264,7 @@ export default function LandingPage() {
             {[
               ["01", "Pick your communities", "Native Fashion, Streetwear, Tailoring Club and more. Join the ones that feel like you, and your feed fills up."],
               ["02", "Follow the makers", "Find designers, tailors and stylists whose work you love. Comment, quote, save, and tag your looks so others find them."],
-              ["03", "Wear the piece", "Stores are opening soon: buy straight from makers, with your money held safely until the order reaches you."],
+              ["03", "Wear the piece", "Shop straight from makers, with your money held safely until the order reaches you."],
             ].map(([n, t, d], i) => (
               <div key={n} className="reveal rounded-[20px] border border-stroke bg-card px-7 py-9 text-center transition hover:-translate-y-1 hover:border-gold hover:shadow-[0_18px_48px_rgb(13_39_69/0.08)]" style={{ transitionDelay: `${0.1 * (i + 1)}s` }}>
                 <span className="block font-logo text-5xl font-light text-gold-text italic">{n}</span>
