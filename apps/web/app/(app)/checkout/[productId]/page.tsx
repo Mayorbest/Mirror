@@ -91,9 +91,6 @@ function Checkout() {
       </div>
 
       {checkout && !checkout.enabled && <Alert>Checkout isn&apos;t switched on yet. You can still save this item and tap Notify me on the product page.</Alert>}
-      {checkout?.testMode && (
-        <Alert tone="info"><b>Test mode:</b> no real money moves. On the payment page use card <b>5531 8866 5214 2950</b>, expiry <b>09/32</b>, CVV <b>564</b>, PIN <b>3310</b>, OTP <b>12345</b>.</Alert>
-      )}
       <div className="grid gap-5 md:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-5">
           <Card className="flex gap-4 p-4">
